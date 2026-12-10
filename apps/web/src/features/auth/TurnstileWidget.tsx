@@ -43,6 +43,7 @@ export function TurnstileWidget({ siteKey, onTokenChange, resetSignal }: Turnsti
   useEffect(
     () => () => {
       if (widgetIdRef.current) window.turnstile?.remove(widgetIdRef.current);
+      widgetIdRef.current = null;
     },
     [],
   );
