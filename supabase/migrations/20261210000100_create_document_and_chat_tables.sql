@@ -33,6 +33,7 @@ create table if not exists public.document_versions (
   change_summary jsonb,
   created_at timestamptz not null default now(),
   unique (document_id, version_number),
+  unique (storage_path),
   unique (id, user_id),
   unique (id, document_id, user_id),
   foreign key (document_id, user_id) references public.documents (id, user_id) on delete cascade
@@ -73,7 +74,7 @@ create table if not exists public.ingestion_jobs (
   version_id uuid not null unique,
   user_id uuid not null references auth.users (id) on delete cascade,
   status text not null default 'queued'
-    check (status in ('queued', 'processing', 'done', 'failed', 'cancelled')),
+    check (status in ('awaiting_upload', 'queued', 'processing', 'done', 'failed', 'cancelled')),
   attempts integer not null default 0 check (attempts >= 0),
   last_error text,
   run_after timestamptz not null default now(),

@@ -21,10 +21,20 @@ create policy documents_bucket_owner_select on storage.objects
   for select to authenticated
   using (bucket_id = 'documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+-- A file may only be uploaded to a path the quota-checked upload function has already
+-- registered for a queued version, so the Storage API can't be used to bypass upload limits.
 drop policy if exists documents_bucket_owner_insert on storage.objects;
 create policy documents_bucket_owner_insert on storage.objects
   for insert to authenticated
-  with check (bucket_id = 'documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  with check (
+    bucket_id = 'documents'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1
+      from public.document_versions v
+      where v.storage_path = name and v.user_id = (select auth.uid()) and v.status = 'queued'
+    )
+  );
 
 drop policy if exists documents_bucket_owner_delete on storage.objects;
 create policy documents_bucket_owner_delete on storage.objects
