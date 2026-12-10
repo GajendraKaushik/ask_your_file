@@ -8,7 +8,7 @@ import { assignRequestId } from "./core/http/assign-request-id.js";
 import { createCorsMiddleware } from "./core/http/create-cors-middleware.js";
 import { createIpRateLimiter } from "./core/http/create-ip-rate-limiter.js";
 import { createSecurityHeadersMiddleware } from "./core/http/create-security-headers-middleware.js";
-import type { UserScopedDbClientFactory } from "./core/supabase/create-user-scoped-db-client.js";
+import type { UserScopedDbClientFactory } from "./core/supabase/create-user-scoped-db-client-factory.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createRequireAuth } from "./modules/auth/require-auth.js";
 import type { AccessTokenVerifier } from "./modules/auth/verify-access-token.js";

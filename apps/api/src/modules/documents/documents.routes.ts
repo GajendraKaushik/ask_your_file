@@ -3,7 +3,7 @@ import { Router, type RequestHandler } from "express";
 import multer, { MulterError } from "multer";
 import { z } from "zod";
 import { AppError } from "../../core/errors/app-error.js";
-import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client.js";
+import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
 import { getDocument, listDocuments, uploadDocument } from "./documents.service.js";
 

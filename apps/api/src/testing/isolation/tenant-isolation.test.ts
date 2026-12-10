@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vites
 import { buildApp } from "../../app.js";
 import { loadConfig } from "../../core/config/load-config.js";
 import { createLogger } from "../../core/logger/create-logger.js";
-import { createUserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client.js";
+import { createUserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-supabase-access-token-verifier.js";
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {

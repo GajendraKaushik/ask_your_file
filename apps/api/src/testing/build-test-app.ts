@@ -4,7 +4,7 @@ import { buildApp } from "../app.js";
 import { loadConfig } from "../core/config/load-config.js";
 import { createLogger } from "../core/logger/create-logger.js";
 import { AppError } from "../core/errors/app-error.js";
-import type { UserScopedDbClientFactory } from "../core/supabase/create-user-scoped-db-client.js";
+import type { UserScopedDbClientFactory } from "../core/supabase/create-user-scoped-db-client-factory.js";
 import type { AccessTokenVerifier } from "../modules/auth/verify-access-token.js";
 
 export const TEST_WEB_ORIGIN = "http://localhost:3000";
