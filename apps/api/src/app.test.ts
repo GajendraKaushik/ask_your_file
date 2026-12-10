@@ -57,6 +57,21 @@ describe("api foundation", () => {
     expect(response.body.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
+  it("throttles an IP after its per-minute limit but never throttles /health", async () => {
+    const strictApp = buildApp({
+      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, RATE_LIMIT_REQUESTS_PER_MINUTE: "2" }),
+      logger: silentLogger,
+    });
+    await request(strictApp).get("/anything");
+    await request(strictApp).get("/anything");
+    const throttled = await request(strictApp).get("/anything");
+    const health = await request(strictApp).get("/health");
+
+    expect(throttled.status).toBe(429);
+    expect(throttled.body.code).toBe("RATE_LIMITED");
+    expect(health.status).toBe(200);
+  });
+
   it("gives CORS access only to the configured web origin", async () => {
     const allowed = await request(app).get("/health").set("Origin", ALLOWED_ORIGIN);
     const blocked = await request(app).get("/health").set("Origin", "https://evil.example.com");

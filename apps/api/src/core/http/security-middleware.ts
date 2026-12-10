@@ -4,8 +4,7 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { AppError } from "../errors/app-error.js";
 
-const IP_RATE_LIMIT_WINDOW_MS = 60_000;
-const IP_RATE_LIMIT_REQUESTS_PER_WINDOW = 120;
+const ONE_MINUTE_MS = 60_000;
 
 export function createSecurityHeadersMiddleware(): RequestHandler {
   return helmet();
@@ -21,10 +20,10 @@ export function createCorsMiddleware(allowedOrigins: string[]): RequestHandler {
   });
 }
 
-export function createIpRateLimiter(): RequestHandler {
+export function createIpRateLimiter(requestsPerMinute: number): RequestHandler {
   return rateLimit({
-    windowMs: IP_RATE_LIMIT_WINDOW_MS,
-    limit: IP_RATE_LIMIT_REQUESTS_PER_WINDOW,
+    windowMs: ONE_MINUTE_MS,
+    limit: requestsPerMinute,
     standardHeaders: "draft-8",
     legacyHeaders: false,
     handler: (_request, _response, next) => next(new AppError("RATE_LIMITED")),

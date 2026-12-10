@@ -26,14 +26,15 @@ export function buildApp({ config, logger }: AppDependencies): Express {
   app.use(pinoHttp<Request, Response>({ logger, genReqId: (request) => request.requestId }));
   app.use(createSecurityHeadersMiddleware());
   app.use(createCorsMiddleware(config.WEB_ORIGINS));
-  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.get("/health", (_request, response) => {
     response.json({ status: "ok" });
   });
 
-  // After /health so uptime pings are never throttled; every other route is limited.
-  app.use(createIpRateLimiter());
+  // After /health so uptime pings are never throttled, and before body parsing so
+  // malformed or oversized bodies still count towards the limit.
+  app.use(createIpRateLimiter(config.RATE_LIMIT_REQUESTS_PER_MINUTE));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
   app.use(createErrorMiddleware(logger));

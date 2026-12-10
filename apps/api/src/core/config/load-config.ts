@@ -11,6 +11,7 @@ const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+  RATE_LIMIT_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(120),
   WEB_ORIGINS: commaSeparatedOriginsSchema,
 });
 
