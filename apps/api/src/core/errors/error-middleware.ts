@@ -28,7 +28,10 @@ function toAppError(error: unknown): AppError {
   return new AppError("INTERNAL_ERROR", { cause: error });
 }
 
-/** The only place errors become HTTP responses. Never sends stack traces or internal detail. */
+/**
+ * The only place errors become HTTP responses. Never sends stack traces or internal detail.
+ * Logs through `request.log`, so pino-http must be mounted before any route.
+ */
 export function createErrorMiddleware(): ErrorRequestHandler {
   return (error, request, response, _next) => {
     const appError = toAppError(error);
