@@ -4,15 +4,16 @@ import type { Logger } from "pino";
 import { ZodError } from "zod";
 import { AppError } from "./app-error.js";
 
-const BODY_PARSER_CLIENT_ERROR_TYPES = new Set([
-  "entity.parse.failed",
-  "entity.too.large",
-  "encoding.unsupported",
-  "charset.unsupported",
-]);
+interface HttpClientError {
+  status: number;
+  type?: string;
+}
 
-function hasBodyParserType(error: unknown): error is { type: string } {
-  return typeof error === "object" && error !== null && "type" in error;
+/** Errors from body-parser, the router and similar libraries carry a 4xx `status`. */
+function isHttpClientError(error: unknown): error is HttpClientError {
+  if (typeof error !== "object" || error === null || !("status" in error)) return false;
+  const { status } = error;
+  return typeof status === "number" && status >= 400 && status < 500;
 }
 
 /** Converts anything thrown by a route into an AppError with a stable code. */
@@ -21,8 +22,9 @@ function toAppError(error: unknown): AppError {
   if (error instanceof ZodError) {
     return new AppError("VALIDATION_FAILED", { internalDetail: error.message, cause: error });
   }
-  if (hasBodyParserType(error) && BODY_PARSER_CLIENT_ERROR_TYPES.has(error.type)) {
-    return new AppError("VALIDATION_FAILED", { internalDetail: error.type, cause: error });
+  if (isHttpClientError(error)) {
+    const code = error.status === 413 ? "PAYLOAD_TOO_LARGE" : "VALIDATION_FAILED";
+    return new AppError(code, { internalDetail: error.type ?? `status ${error.status}` });
   }
   return new AppError("INTERNAL_ERROR", { cause: error });
 }

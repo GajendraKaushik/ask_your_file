@@ -3,6 +3,7 @@ import { ERROR_MESSAGES, type ErrorCode } from "@cwyd/shared";
 const HTTP_STATUS_BY_ERROR_CODE: Record<ErrorCode, number> = {
   UNAUTHENTICATED: 401,
   VALIDATION_FAILED: 400,
+  PAYLOAD_TOO_LARGE: 413,
   ROUTE_NOT_FOUND: 404,
   DOCUMENT_NOT_FOUND: 404,
   CHAT_NOT_FOUND: 404,

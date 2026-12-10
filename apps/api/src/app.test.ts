@@ -48,6 +48,15 @@ describe("api foundation", () => {
     expect(response.body.code).toBe("VALIDATION_FAILED");
   });
 
+  it("rejects a JSON body over the size limit with 413", async () => {
+    const response = await request(app)
+      .post("/does-not-exist")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ padding: "x".repeat(40_000) }));
+    expect(response.status).toBe(413);
+    expect(response.body.code).toBe("PAYLOAD_TOO_LARGE");
+  });
+
   it("gives CORS access only to the configured web origin", async () => {
     const allowed = await request(app).get("/health").set("Origin", ALLOWED_ORIGIN);
     const blocked = await request(app).get("/health").set("Origin", "https://evil.example.com");
