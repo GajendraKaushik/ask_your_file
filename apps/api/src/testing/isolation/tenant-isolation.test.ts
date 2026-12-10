@@ -220,4 +220,60 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       .single();
     expect(uploadedDocument?.user_id).toBe(fixture.tenantB.userId);
   });
+  it("answers 404 when user B asks the API for user A's document", async () => {
+    const ownResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    const intruderResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    expect(ownResponse.status).toBe(200);
+    expect(intruderResponse.status).toBe(404);
+    expect(intruderResponse.body.code).toBe("DOCUMENT_NOT_FOUND");
+  });
+
+  it("lists only the caller's own documents", async () => {
+    const response = await request(buildRealApp())
+      .get("/documents")
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    const listedIds = (response.body.documents as { id: string }[]).map((document) => document.id);
+    expect(listedIds).toContain(fixture.tenantB.documentId);
+    expect(listedIds).not.toContain(fixture.tenantA.documentId);
+  });
+
+  it("refuses to let user B upload a new version of user A's document", async () => {
+    const response = await request(buildRealApp())
+      .post("/documents")
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+      .field("replaceDocumentId", fixture.tenantA.documentId)
+      .attach("file", Buffer.from(`hijack attempt ${fixture.tenantB.userId}`), "hijack.txt");
+    const { data: versionsOfA } = await fixture.admin
+      .from("document_versions")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(response.status).toBe(404);
+    expect(versionsOfA).toHaveLength(1);
+  });
+
+  it("points a duplicate upload at the document that already holds the file", async () => {
+    const fileText = `duplicate check ${fixture.tenantB.userId}`;
+    const upload = () =>
+      request(buildRealApp())
+        .post("/documents")
+        .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+        .attach("file", Buffer.from(fileText), "duplicate.txt");
+    const first = await upload();
+    onTestFinished(async () => {
+      await fixture.admin.storage
+        .from("documents")
+        .remove([`${fixture.tenantB.userId}/${first.body.documentId}/v1.txt`]);
+    });
+    const second = await upload();
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({
+      code: "DUPLICATE_DOCUMENT",
+      existingDocumentId: first.body.documentId,
+    });
+  });
 });
