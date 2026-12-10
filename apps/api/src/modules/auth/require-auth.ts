@@ -26,10 +26,8 @@ export function createRequireAuth(verifyAccessToken: AccessTokenVerifier): Reque
   };
 }
 
-/** Reads the identity set by requireAuth; throws if a route forgot to mount it. */
+/** Reads the identity set by requireAuth. A missing identity is a wiring bug, so it fails as 500. */
 export function getAuthContext(request: Request): AuthContext {
-  if (!request.auth) {
-    throw new AppError("UNAUTHENTICATED", { internalDetail: "route is missing requireAuth" });
-  }
+  if (!request.auth) throw new Error("getAuthContext called on a route without requireAuth");
   return request.auth;
 }
