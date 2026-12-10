@@ -1,12 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { describeAuthError } from "./describe-auth-error";
-
-interface AuthErrorLike {
-  code?: string;
-  status?: number;
-}
+import { describeAuthError, type AuthErrorLike } from "./describe-auth-error";
 
 /** Tracks one auth request at a time and turns its failure into a readable message. */
 export function useAuthSubmission() {

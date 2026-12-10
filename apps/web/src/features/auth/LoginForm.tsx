@@ -8,12 +8,11 @@ import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/TextField";
 import { getBrowserSupabaseClient } from "../../lib/supabase/get-browser-supabase-client";
 import { toSafeRedirectPath } from "../../lib/to-safe-redirect-path";
+import { describeAuthError } from "./describe-auth-error";
 import { HumanCheckField } from "./HumanCheckField";
 import { ResendConfirmationButton } from "./ResendConfirmationButton";
 import { useAuthSubmission } from "./use-auth-submission";
 import { useHumanCheck } from "./use-human-check";
-
-const LINK_ERROR_MESSAGE = "That link is invalid or has expired. Sign in, or request a new link.";
 
 export function LoginForm() {
   const router = useRouter();
@@ -22,7 +21,8 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const humanCheck = useHumanCheck();
   const { isSubmitting, errorMessage, errorCode, submit } = useAuthSubmission();
-  const linkError = searchParams.get("error") === "link_invalid" ? LINK_ERROR_MESSAGE : null;
+  const linkError =
+    searchParams.get("error") === "link_invalid" ? describeAuthError({ code: "otp_expired" }) : null;
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
