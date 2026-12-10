@@ -145,5 +145,58 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(forgedDocuments).toEqual([]);
   });
 
+  it("hides user A's version rows (and their storage paths) from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("document_versions")
+      .select("storage_path")
+      .eq("document_id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("document_versions")
+      .select("storage_path")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("refuses to let user B rename user A's document", async () => {
+    await fixture.tenantB.db
+      .from("documents")
+      .update({ title: "renamed by B" })
+      .eq("id", fixture.tenantA.documentId);
+    const { data: renamedDocument } = await fixture.admin
+      .from("documents")
+      .select("title")
+      .eq("id", fixture.tenantA.documentId)
+      .single();
+    expect(renamedDocument?.title).toBe("Isolation");
+  });
+
+  it("refuses to let user B remove user A's file", async () => {
+    await fixture.tenantB.db.storage.from("documents").remove([fixture.tenantA.storagePath]);
+    const { error } = await fixture.tenantA.db.storage
+      .from("documents")
+      .download(fixture.tenantA.storagePath);
+    expect(error).toBeNull();
+  });
+
+  it("refuses to let user B list the files in user A's folder", async () => {
+    const ownListing = await fixture.tenantA.db.storage
+      .from("documents")
+      .list(`${fixture.tenantA.userId}/${fixture.tenantA.documentId}`);
+    const intruderListing = await fixture.tenantB.db.storage
+      .from("documents")
+      .list(`${fixture.tenantA.userId}/${fixture.tenantA.documentId}`);
+    expect(ownListing.data).toHaveLength(1);
+    expect(intruderListing.data ?? []).toEqual([]);
+  });
+
+  it("refuses to let user B upload into user A's folder", async () => {
+    const intruderPath = `${fixture.tenantA.userId}/${fixture.tenantA.documentId}/planted.txt`;
+    const { error } = await fixture.tenantB.db.storage
+      .from("documents")
+      .upload(intruderPath, "planted", { contentType: "text/plain" });
+    expect(error).not.toBeNull();
+  });
+
   it.todo("CWYD-007: an upload whose body names user A is saved under user B");
 });
