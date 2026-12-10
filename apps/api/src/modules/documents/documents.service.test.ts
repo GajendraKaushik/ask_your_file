@@ -54,6 +54,17 @@ describe("uploadDocument", () => {
     expect(repository.markDocumentUploadComplete).not.toHaveBeenCalled();
   });
 
+  it("shortens a very long title instead of rejecting the upload", async () => {
+    await uploadDocument(db, {
+      fileBuffer: PDF_BYTES,
+      fileName: "long.pdf",
+      title: "😀".repeat(300),
+      replaceDocumentId: undefined,
+    });
+    const [, registeredUpload] = vi.mocked(repository.registerDocumentUpload).mock.calls.at(-1) ?? [];
+    expect(Array.from(registeredUpload?.title ?? "")).toHaveLength(255);
+  });
+
   it("never registers a file that fails validation", async () => {
     await expect(
       uploadDocument(db, {

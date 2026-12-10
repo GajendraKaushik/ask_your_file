@@ -7,8 +7,11 @@ import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-
 import { getAuthContext } from "../auth/require-auth.js";
 import { getDocument, listDocuments, uploadDocument } from "./documents.service.js";
 
+/** Generous on purpose: long names are shortened by toDocumentTitle, not rejected. */
+const MAX_RAW_TITLE_LENGTH = 1024;
+
 const uploadFieldsSchema = z.object({
-  title: z.string().trim().min(1).max(255).optional(),
+  title: z.string().trim().min(1).max(MAX_RAW_TITLE_LENGTH).optional(),
   replaceDocumentId: z.uuid().optional(),
 });
 
