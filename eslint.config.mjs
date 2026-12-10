@@ -1,10 +1,13 @@
 import js from "@eslint/js";
 import prettierConfig from "eslint-config-prettier";
+import checkFile from "eslint-plugin-check-file";
 import importX from "eslint-plugin-import-x";
 import unusedImports from "eslint-plugin-unused-imports";
 import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+
+const MEANINGFUL_NAME_HINT = "a-name-that-describes-the-contents.ts";
 
 export default tseslint.config(
   {
@@ -24,6 +27,7 @@ export default tseslint.config(
   },
   {
     plugins: {
+      "check-file": checkFile,
       "import-x": importX,
       "unused-imports": unusedImports,
     },
@@ -42,6 +46,33 @@ export default tseslint.config(
       "unused-imports/no-unused-imports": "error",
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "import-x/no-cycle": "error",
+      "check-file/filename-naming-convention": [
+        "error",
+        {
+          "**/*.{ts,mjs}": "KEBAB_CASE",
+          "apps/web/src/{features,components}/**/*.tsx": "PASCAL_CASE",
+          "apps/web/src/!(features|components)/**/*.tsx": "KEBAB_CASE",
+        },
+        { ignoreMiddleExtensions: true },
+      ],
+      "check-file/filename-blocklist": [
+        "error",
+        {
+          "**/{utils,helpers,misc,common,stuff,temp}.{ts,tsx,mjs}": MEANINGFUL_NAME_HINT,
+          "**/*-{old,copy,new,backup}.{ts,tsx,mjs}": MEANINGFUL_NAME_HINT,
+          "**/{old,copy,new}-*.{ts,tsx,mjs}": MEANINGFUL_NAME_HINT,
+          "**/{index,page,test,file}[0-9]*.{ts,tsx,mjs}": MEANINGFUL_NAME_HINT,
+        },
+      ],
+      "check-file/folder-naming-convention": [
+        "error",
+        {
+          "apps/api/src/**/": "KEBAB_CASE",
+          "packages/*/src/**/": "KEBAB_CASE",
+          "apps/web/src/!(app)/**/": "KEBAB_CASE",
+          "apps/web/src/app/**/": "NEXT_JS_APP_ROUTER_CASE",
+        },
+      ],
     },
   },
   prettierConfig,
