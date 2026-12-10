@@ -1,0 +1,68 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "../../core/errors/app-error.js";
+import * as repository from "./documents.repository.js";
+import { uploadDocument } from "./documents.service.js";
+
+vi.mock("./documents.repository.js");
+
+const db = {} as SupabaseClient;
+const PDF_BYTES = Buffer.from("%PDF-1.7\n%%EOF\n");
+const REGISTRATION = {
+  documentId: "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f",
+  versionId: "7a1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f",
+  versionNumber: 1,
+  storagePath: "user/doc/v1.pdf",
+};
+
+describe("uploadDocument", () => {
+  beforeEach(() => {
+    vi.mocked(repository.registerDocumentUpload).mockResolvedValue(REGISTRATION);
+    vi.mocked(repository.storeDocumentFile).mockResolvedValue();
+    vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue();
+    vi.mocked(repository.cancelDocumentUpload).mockResolvedValue();
+  });
+
+  it("registers, stores, then releases the upload and reports it as queued", async () => {
+    const result = await uploadDocument(db, {
+      fileBuffer: PDF_BYTES,
+      fileName: "policy.pdf",
+      title: "Leave policy.pdf",
+      replaceDocumentId: undefined,
+    });
+
+    expect(result).toMatchObject({ documentId: REGISTRATION.documentId, status: "queued" });
+    expect(repository.registerDocumentUpload).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ title: "Leave policy.pdf", mimeType: "application/pdf" }),
+    );
+    expect(repository.markDocumentUploadComplete).toHaveBeenCalledWith(db, REGISTRATION.versionId);
+  });
+
+  it("rolls the registration back when the file can't be stored", async () => {
+    vi.mocked(repository.storeDocumentFile).mockRejectedValue(new AppError("INTERNAL_ERROR"));
+
+    await expect(
+      uploadDocument(db, {
+        fileBuffer: PDF_BYTES,
+        fileName: "policy.pdf",
+        title: undefined,
+        replaceDocumentId: undefined,
+      }),
+    ).rejects.toMatchObject({ code: "INTERNAL_ERROR" });
+    expect(repository.cancelDocumentUpload).toHaveBeenCalledWith(db, REGISTRATION.versionId);
+    expect(repository.markDocumentUploadComplete).not.toHaveBeenCalled();
+  });
+
+  it("never registers a file that fails validation", async () => {
+    await expect(
+      uploadDocument(db, {
+        fileBuffer: Buffer.alloc(0),
+        fileName: "empty.pdf",
+        title: undefined,
+        replaceDocumentId: undefined,
+      }),
+    ).rejects.toMatchObject({ code: "EMPTY_FILE" });
+    expect(repository.registerDocumentUpload).not.toHaveBeenCalled();
+  });
+});

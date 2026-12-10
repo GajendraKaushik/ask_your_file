@@ -4,6 +4,8 @@ import type { AccessTokenVerifier } from "./verify-access-token.js";
 
 export interface AuthContext {
   userId: string;
+  /** Forwarded to Supabase so queries run as this user under Row-Level Security. */
+  accessToken: string;
 }
 
 const BEARER_PREFIX = "Bearer ";
@@ -21,7 +23,7 @@ export function createRequireAuth(verifyAccessToken: AccessTokenVerifier): Reque
     const accessToken = readBearerToken(request);
     if (!accessToken) throw new AppError("UNAUTHENTICATED", { internalDetail: "no bearer token" });
     const { userId } = await verifyAccessToken(accessToken);
-    request.auth = { userId };
+    request.auth = { userId, accessToken };
     next();
   };
 }

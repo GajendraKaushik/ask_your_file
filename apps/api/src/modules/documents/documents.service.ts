@@ -1,0 +1,70 @@
+import type { DocumentSummary, UploadDocumentResponse } from "@cwyd/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError } from "../../core/errors/app-error.js";
+import { computeSha256 } from "./compute-sha256.js";
+import {
+  cancelDocumentUpload,
+  findDocumentRow,
+  listDocumentRows,
+  markDocumentUploadComplete,
+  registerDocumentUpload,
+  storeDocumentFile,
+} from "./documents.repository.js";
+import { toDocumentSummary } from "./to-document-summary.js";
+import { toDocumentTitle } from "./to-document-title.js";
+import { validateUploadedFile } from "./upload-validation.js";
+
+export interface DocumentUpload {
+  fileBuffer: Buffer;
+  fileName: string;
+  /** The browser's own file name (UTF-8); preferred over the multipart filename. */
+  title: string | undefined;
+  replaceDocumentId: string | undefined;
+}
+
+/**
+ * Validates the bytes, registers the upload (caps, duplicates, versioning), stores the file in
+ * the user's folder and only then releases it for ingestion. A failed file write is rolled back.
+ */
+export async function uploadDocument(
+  db: SupabaseClient,
+  upload: DocumentUpload,
+): Promise<UploadDocumentResponse> {
+  const { mimeType, fileExtension } = await validateUploadedFile(upload.fileBuffer, upload.fileName);
+  const registration = await registerDocumentUpload(db, {
+    title: toDocumentTitle(upload.title ?? upload.fileName),
+    sha256: computeSha256(upload.fileBuffer),
+    mimeType,
+    byteSize: upload.fileBuffer.length,
+    fileExtension,
+    replaceDocumentId: upload.replaceDocumentId,
+  });
+
+  try {
+    await storeDocumentFile(db, registration.storagePath, upload.fileBuffer, mimeType);
+  } catch (storageError) {
+    await cancelDocumentUpload(db, registration.versionId);
+    throw storageError;
+  }
+  await markDocumentUploadComplete(db, registration.versionId);
+
+  return {
+    documentId: registration.documentId,
+    versionId: registration.versionId,
+    versionNumber: registration.versionNumber,
+    status: "queued",
+    likelyPreviousVersionOf: null,
+  };
+}
+
+export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary[]> {
+  const rows = await listDocumentRows(db);
+  return rows.map(toDocumentSummary).filter((summary) => summary !== null);
+}
+
+export async function getDocument(db: SupabaseClient, documentId: string): Promise<DocumentSummary> {
+  const row = await findDocumentRow(db, documentId);
+  const summary = row ? toDocumentSummary(row) : null;
+  if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");
+  return summary;
+}
