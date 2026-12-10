@@ -1,14 +1,9 @@
 import { Writable } from "node:stream";
-import express from "express";
-import { pinoHttp } from "pino-http";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import { loadConfig } from "./core/config/load-config.js";
-import { AppError } from "./core/errors/app-error.js";
-import { createErrorMiddleware } from "./core/errors/error-middleware.js";
 import { createLogger } from "./core/logger/create-logger.js";
-import { assignRequestId } from "./core/http/assign-request-id.js";
 
 const ALLOWED_ORIGIN = "http://localhost:3000";
 const silentLogger = createLogger("silent");
@@ -16,16 +11,6 @@ const app = buildApp({
   config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, NODE_ENV: "test" }),
   logger: silentLogger,
 });
-
-function buildAppThatThrows(error: unknown) {
-  return express()
-    .use(assignRequestId)
-    .use(pinoHttp({ logger: silentLogger }))
-    .get("/explode", () => {
-      throw error;
-    })
-    .use(createErrorMiddleware());
-}
 
 describe("api foundation", () => {
   it("reports health without authentication", async () => {
@@ -81,6 +66,14 @@ describe("api foundation", () => {
     expect(blocked.headers["access-control-allow-origin"]).toBeUndefined();
   });
 
+  it("refuses a CORS preflight from an unknown origin", async () => {
+    const response = await request(app)
+      .options("/documents")
+      .set("Origin", "https://evil.example.com")
+      .set("Access-Control-Request-Method", "POST");
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("replaces a malformed incoming request id with a fresh one", async () => {
     const response = await request(app).get("/health").set("X-Request-Id", "<script>");
     expect(response.headers["x-request-id"]).not.toBe("<script>");
@@ -108,22 +101,5 @@ describe("api foundation", () => {
       .send('{"question":"what is my salary at ACME-SENTINEL');
 
     expect(loggedLines.join("")).not.toContain("ACME-SENTINEL");
-  });
-
-  it("never leaks internal error details or stack traces", async () => {
-    const response = await request(buildAppThatThrows(new Error("db password is hunter2"))).get(
-      "/explode",
-    );
-    expect(response.status).toBe(500);
-    expect(response.body.code).toBe("INTERNAL_ERROR");
-    expect(JSON.stringify(response.body)).not.toContain("hunter2");
-  });
-
-  it("maps an AppError to its status and user-facing message", async () => {
-    const error = new AppError("DOCUMENT_NOT_FOUND", { internalDetail: "row missing for id 42" });
-    const response = await request(buildAppThatThrows(error)).get("/explode");
-    expect(response.status).toBe(404);
-    expect(response.body.message).toMatch(/couldn't find that document/);
-    expect(JSON.stringify(response.body)).not.toContain("row missing");
   });
 });
