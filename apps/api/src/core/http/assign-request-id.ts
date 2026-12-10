@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RequestHandler } from "express";
 
-export const REQUEST_ID_HEADER = "x-request-id";
+const REQUEST_ID_HEADER = "x-request-id";
 const SAFE_INCOMING_REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 /** Reuses a well-formed incoming request id (e.g. from a proxy) or creates one. */
