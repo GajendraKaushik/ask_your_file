@@ -127,13 +127,37 @@ describe("parsePdf", () => {
     await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_TOO_MANY_PAGES" });
   });
 
-  it("keeps boxes inside the page on rotated pages", async () => {
+  it("reads an upright landscape page made by rotating a portrait page", async () => {
+    const LETTER_HEIGHT = 792;
+    /** On a page rotated 90°, what the reader sees at (left, top) is drawn at (top, left). */
+    const uprightRun = (text: string, left: number, top: number) => ({
+      text,
+      x: top,
+      top: LETTER_HEIGHT - left,
+      textRotation: 90 as const,
+    });
+    const cells = [
+      ["Plan", "Monthly fee"],
+      ["Gold", "$40"],
+      ["Silver", "$25"],
+    ];
     const pdf = await createTestPdf([
-      { rotation: 90, runs: [{ text: "Rotated page text that is still extracted.", x: 72, top: 100 }] },
+      {
+        rotation: 90,
+        runs: [
+          uprightRun("An introduction line on a landscape page.", 72, 80),
+          ...cells.flatMap((row, rowIndex) =>
+            row.map((cell, column) => uprightRun(cell, 72 + column * 200, 120 + rowIndex * 15)),
+          ),
+        ],
+      },
     ]);
-    const [span] = (await parsePdf(pdf)).blocks[0]?.spans ?? [];
-    expect(span).toBeDefined();
-    expect((span?.x ?? 0) + (span?.width ?? 0)).toBeLessThanOrEqual(1);
-    expect((span?.y ?? 0) + (span?.height ?? 0)).toBeLessThanOrEqual(1);
+    const [paragraph, table] = (await parsePdf(pdf)).blocks;
+
+    expect(paragraph?.text).toBe("An introduction line on a landscape page.");
+    expect(table?.tableRows).toEqual(cells);
+    const [span] = paragraph?.spans ?? [];
+    expect(span?.x).toBeCloseTo(72 / LETTER_HEIGHT, 2);
+    expect(span?.width).toBeGreaterThan(span?.height ?? 1);
   });
 });

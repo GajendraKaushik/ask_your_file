@@ -21,24 +21,38 @@ function isTextItem(item: unknown): item is TextItem {
   return typeof item === "object" && item !== null && "str" in item && "transform" in item;
 }
 
+function toUnitVector(x: number, y: number, fallback: readonly [number, number]): [number, number] {
+  const length = Math.hypot(x, y);
+  return length === 0 ? [...fallback] : [x / length, y / length];
+}
+
 /**
- * Maps a pdf.js text item to a box in displayed-page coordinates (top-left origin). Converting
- * two opposite corners through the viewport also handles rotated pages.
+ * Maps a pdf.js text item to a box in displayed-page coordinates (top-left origin). The box is
+ * built along the text's own baseline and up directions, then all four corners go through the
+ * viewport, so rotated text and rotated pages both get the box the reader sees.
  */
 function toPositionedTextItem(item: TextItem, viewport: PdfViewport): PositionedTextItem {
   const [scaleX = 0, skewY = 0, skewX = 0, scaleY = 0, originX = 0, originY = 0] = item.transform;
   const fontSize = Math.hypot(skewX, scaleY) || Math.hypot(scaleX, skewY) || item.height;
-  const [cornerX1 = 0, cornerY1 = 0] = viewport.convertToViewportPoint(originX, originY);
-  const [cornerX2 = 0, cornerY2 = 0] = viewport.convertToViewportPoint(
-    originX + item.width,
-    originY + fontSize,
-  );
+  const [baselineX, baselineY] = toUnitVector(scaleX, skewY, [1, 0]);
+  const [upX, upY] = toUnitVector(skewX, scaleY, [-baselineY, baselineX]);
+  const corners = [
+    [originX, originY],
+    [originX + baselineX * item.width, originY + baselineY * item.width],
+    [originX + upX * fontSize, originY + upY * fontSize],
+    [
+      originX + baselineX * item.width + upX * fontSize,
+      originY + baselineY * item.width + upY * fontSize,
+    ],
+  ].map(([x = 0, y = 0]) => viewport.convertToViewportPoint(x, y));
+  const xs = corners.map(([x = 0]) => x);
+  const ys = corners.map(([, y = 0]) => y);
   return {
     text: item.str.normalize("NFKC"),
-    x: Math.min(cornerX1, cornerX2),
-    top: Math.min(cornerY1, cornerY2),
-    width: Math.abs(cornerX2 - cornerX1),
-    height: Math.abs(cornerY2 - cornerY1),
+    x: Math.min(...xs),
+    top: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
     fontSize,
   };
 }

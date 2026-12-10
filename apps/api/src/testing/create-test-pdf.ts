@@ -6,6 +6,8 @@ export interface TestTextRun {
   /** Distance of the text baseline from the top of the page, in points. */
   top: number;
   size?: number;
+  /** Rotates the text counter-clockwise, e.g. 90 to read upright on a page with rotation 90. */
+  textRotation?: 0 | 90 | 180 | 270;
 }
 
 export interface TestPage {
@@ -33,6 +35,7 @@ export async function createTestPdf(pages: TestPage[]): Promise<Uint8Array> {
         y: LETTER_HEIGHT - run.top,
         size: run.size ?? DEFAULT_FONT_SIZE,
         font,
+        rotate: degrees(run.textRotation ?? 0),
       });
     }
   }
