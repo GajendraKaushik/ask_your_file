@@ -1,7 +1,5 @@
 import { z } from "zod";
-import { MAX_PDF_PAGES, MAX_UPLOAD_BYTES } from "./limits.js";
-
-const BYTES_PER_MEGABYTE = 1024 * 1024;
+import { BYTES_PER_MEGABYTE, MAX_PDF_PAGES, MAX_UPLOAD_BYTES } from "./limits.js";
 
 export const ERROR_CODES = [
   "UNAUTHENTICATED",
