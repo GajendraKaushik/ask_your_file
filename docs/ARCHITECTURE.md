@@ -72,7 +72,7 @@ RAG/
 │  │     │  ├─ errors/                # AppError, errorToApiResponse, error middleware
 │  │     │  ├─ logger/                # pino instance with redaction paths
 │  │     │  ├─ http/                  # requestId, rateLimit, cors, security headers
-│  │     │  └─ db/                    # createUserScopedDbClientFactory, createServiceDbClient
+│  │     │  └─ supabase/              # createUserScopedDbClientFactory, createServiceDbClient
 │  │     ├─ modules/
 │  │     │  ├─ auth/                  # requireAuth middleware
 │  │     │  ├─ documents/             # upload, list, get, file-url, delete
