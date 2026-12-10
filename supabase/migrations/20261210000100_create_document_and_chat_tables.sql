@@ -1,4 +1,6 @@
 -- Core tables. Every table carries user_id so each RLS policy is one indexed equality check.
+-- Composite foreign keys tie each child row's user_id to its parent's, so even a buggy
+-- service-role writer cannot attach a row to another user's document, version or chat.
 
 create extension if not exists vector with schema extensions;
 
@@ -6,14 +8,15 @@ create table if not exists public.documents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title text not null check (char_length(title) between 1 and 255),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (id, user_id)
 );
 
 create index if not exists documents_user_id_idx on public.documents (user_id);
 
 create table if not exists public.document_versions (
   id uuid primary key default gen_random_uuid(),
-  document_id uuid not null references public.documents (id) on delete cascade,
+  document_id uuid not null,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   version_number integer not null check (version_number > 0),
   storage_path text not null,
@@ -29,7 +32,10 @@ create table if not exists public.document_versions (
   trust_report jsonb,
   change_summary jsonb,
   created_at timestamptz not null default now(),
-  unique (document_id, version_number)
+  unique (document_id, version_number),
+  unique (id, user_id),
+  unique (id, document_id, user_id),
+  foreign key (document_id, user_id) references public.documents (id, user_id) on delete cascade
 );
 
 -- At most one searchable version per document.
@@ -40,8 +46,8 @@ create index if not exists document_versions_user_id_sha256_idx
 
 create table if not exists public.chunks (
   id uuid primary key default gen_random_uuid(),
-  version_id uuid not null references public.document_versions (id) on delete cascade,
-  document_id uuid not null references public.documents (id) on delete cascade,
+  version_id uuid not null,
+  document_id uuid not null,
   user_id uuid not null references auth.users (id) on delete cascade,
   parent_chunk_id uuid references public.chunks (id) on delete cascade,
   chunk_index integer not null check (chunk_index >= 0),
@@ -53,7 +59,9 @@ create table if not exists public.chunks (
   spans jsonb not null default '[]'::jsonb,
   embedding extensions.vector(384) not null,
   fts tsvector generated always as (to_tsvector('english', heading_path || ' ' || content)) stored,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (version_id, document_id, user_id)
+    references public.document_versions (id, document_id, user_id) on delete cascade
 );
 
 create index if not exists chunks_user_id_idx on public.chunks (user_id);
@@ -62,7 +70,7 @@ create index if not exists chunks_fts_idx on public.chunks using gin (fts);
 
 create table if not exists public.ingestion_jobs (
   id uuid primary key default gen_random_uuid(),
-  version_id uuid not null unique references public.document_versions (id) on delete cascade,
+  version_id uuid not null unique,
   user_id uuid not null references auth.users (id) on delete cascade,
   status text not null default 'queued'
     check (status in ('queued', 'processing', 'done', 'failed', 'cancelled')),
@@ -70,7 +78,8 @@ create table if not exists public.ingestion_jobs (
   last_error text,
   run_after timestamptz not null default now(),
   locked_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (version_id, user_id) references public.document_versions (id, user_id) on delete cascade
 );
 
 create index if not exists ingestion_jobs_claimable_idx
@@ -80,20 +89,22 @@ create table if not exists public.chats (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   title text not null default 'New chat' check (char_length(title) between 1 and 120),
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (id, user_id)
 );
 
 create index if not exists chats_user_id_created_at_idx on public.chats (user_id, created_at desc);
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
-  chat_id uuid not null references public.chats (id) on delete cascade,
+  chat_id uuid not null,
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   role text not null check (role in ('user', 'assistant')),
   content text not null,
   answer jsonb,
   cited_document_ids uuid[] not null default '{}',
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (chat_id, user_id) references public.chats (id, user_id) on delete cascade
 );
 
 create index if not exists messages_chat_id_created_at_idx on public.messages (chat_id, created_at);

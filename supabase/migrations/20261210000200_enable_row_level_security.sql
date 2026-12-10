@@ -20,17 +20,12 @@ create policy chats_owner_all on public.chats
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
--- A message must belong to the caller and sit in one of the caller's chats.
+-- The composite foreign key (chat_id, user_id) already forces the chat to be the caller's.
 drop policy if exists messages_owner_all on public.messages;
 create policy messages_owner_all on public.messages
   for all to authenticated
   using (user_id = (select auth.uid()))
-  with check (
-    user_id = (select auth.uid())
-    and exists (
-      select 1 from public.chats c where c.id = chat_id and c.user_id = (select auth.uid())
-    )
-  );
+  with check (user_id = (select auth.uid()));
 
 -- Read-only for users: these rows are written by the ingestion worker or by
 -- security-definer functions, never directly by a client.
