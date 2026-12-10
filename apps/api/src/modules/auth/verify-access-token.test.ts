@@ -74,4 +74,28 @@ describe("createAccessTokenVerifier", () => {
     const token = await signToken({ sub: USER_ID }, "rotated-key");
     await expect(createVerifier()(token)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
   });
+
+  it("asks the auth server about tokens signed with a shared secret", async () => {
+    const lookup = vi.fn(async () => USER_ID);
+    const sharedSecret = new TextEncoder().encode("legacy-shared-jwt-secret-for-tests");
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(USER_ID)
+      .setAudience("authenticated")
+      .setIssuer(ISSUER)
+      .setExpirationTime("1h")
+      .sign(sharedSecret);
+
+    expect(await createVerifier(lookup)(token)).toEqual({ userId: USER_ID });
+    expect(lookup).toHaveBeenCalledWith(token);
+  });
+
+  it("rejects a shared-secret token the auth server does not recognise", async () => {
+    const token = await new SignJWT({})
+      .setProtectedHeader({ alg: "HS256" })
+      .setSubject(USER_ID)
+      .sign(new TextEncoder().encode("forged-secret-forged-secret-forged"));
+
+    await expect(createVerifier()(token)).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+  });
 });
