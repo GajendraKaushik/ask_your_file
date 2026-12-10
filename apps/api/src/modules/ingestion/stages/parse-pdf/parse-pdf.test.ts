@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { MAX_PDF_PAGES } from "@cwyd/shared";
 import { describe, expect, it } from "vitest";
-import { createTestPdf, type TestPage } from "./create-test-pdf.js";
+import { createTestPdf, type TestPage } from "../../../../testing/create-test-pdf.js";
 import { parsePdf } from "./parse-pdf.js";
 
 function policyPage(pageNumber: number): TestPage {
