@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { answerResultSchema } from "./answers.js";
+import { MAX_CHAT_TITLE_LENGTH } from "./limits.js";
 import { isoTimestampSchema } from "./primitives.js";
 
 export const chatSummarySchema = z.object({
@@ -37,7 +38,7 @@ export const chatMessagesResponseSchema = z.object({
 export type ChatMessagesResponse = z.infer<typeof chatMessagesResponseSchema>;
 
 export const renameChatRequestSchema = z.object({
-  title: z.string().trim().min(1).max(120),
+  title: z.string().trim().min(1).max(MAX_CHAT_TITLE_LENGTH),
 });
 
 export type RenameChatRequest = z.infer<typeof renameChatRequestSchema>;
