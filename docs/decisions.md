@@ -36,7 +36,7 @@ Short records of design choices: what we chose, why, and what we gave up.
 
 ## D-004 · Users can read but not write ingestion-owned rows (CWYD-003)
 
-**Decision:** `authenticated` has only `select` on `document_versions`, `chunks`, `ingestion_jobs` and `usage_counters`. Writes come from the worker (service role) or from `security definer` functions that use `auth.uid()`.
+**Decision:** `authenticated` has only `select` on `document_versions`, `chunks` and `usage_counters`, and no access at all to `ingestion_jobs` (worker-internal). Writes come from the worker (service role) or from `security definer` functions that use `auth.uid()`.
 
 **Why:** with plain owner RLS a user could, through the public API, insert fake chunks into their own index, mark a failed version active or reset their daily quota.
 
