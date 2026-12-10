@@ -20,8 +20,16 @@ describe("api foundation", () => {
     expect(response.body).toEqual({ status: "ok" });
   });
 
+  it("requires sign-in for every route except /health", async () => {
+    const response = await request(app).get("/anything-else");
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
   it("answers unknown routes with a typed 404 error and a request id", async () => {
-    const response = await request(app).get("/does-not-exist");
+    const response = await request(app)
+      .get("/does-not-exist")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`);
     expect(response.status).toBe(404);
     expect(response.body.code).toBe("ROUTE_NOT_FOUND");
     expect(response.body.requestId).toBe(response.headers["x-request-id"]);
@@ -39,6 +47,7 @@ describe("api foundation", () => {
   it("rejects a JSON body over the size limit with 413", async () => {
     const response = await request(app)
       .post("/does-not-exist")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`)
       .set("Content-Type", "application/json")
       .send(JSON.stringify({ padding: "x".repeat(40_000) }));
     expect(response.status).toBe(413);

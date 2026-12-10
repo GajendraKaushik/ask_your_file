@@ -39,7 +39,9 @@ export function buildApp({ config, logger, verifyAccessToken }: AppDependencies)
   app.use(createIpRateLimiter(config.RATE_LIMIT_REQUESTS_PER_MINUTE));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
-  app.use(createAuthRouter(requireAuth));
+  // Everything below requires a signed-in user, so a new router can't forget the guard.
+  app.use(requireAuth);
+  app.use(createAuthRouter());
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
   app.use(createErrorMiddleware());
