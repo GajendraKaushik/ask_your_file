@@ -23,9 +23,8 @@ const GENERIC_FAILURE_MESSAGE = "Something went wrong. Please try again.";
 
 /** Turns a Supabase Auth error into a short, actionable sentence; never reveals account existence. */
 export function describeAuthError(error: AuthErrorLike): string {
-  if (error.code && MESSAGE_BY_AUTH_ERROR_CODE[error.code]) {
-    return MESSAGE_BY_AUTH_ERROR_CODE[error.code] ?? GENERIC_FAILURE_MESSAGE;
-  }
+  const message = error.code ? MESSAGE_BY_AUTH_ERROR_CODE[error.code] : undefined;
+  if (message) return message;
   if (error.status === 0) return NETWORK_FAILURE_MESSAGE;
   return GENERIC_FAILURE_MESSAGE;
 }
