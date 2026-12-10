@@ -8,6 +8,7 @@ import {
   listDocumentRows,
   markDocumentUploadComplete,
   registerDocumentUpload,
+  removeDocumentFile,
   storeDocumentFile,
 } from "./documents.repository.js";
 import { toDocumentSummary } from "./to-document-summary.js";
@@ -46,13 +47,14 @@ export async function uploadDocument(
     await cancelDocumentUpload(db, registration.versionId);
     throw storageError;
   }
-  await markDocumentUploadComplete(db, registration.versionId);
+  const isReleased = await markDocumentUploadComplete(db, registration.versionId);
+  if (!isReleased) await removeDocumentFile(db, registration.storagePath);
 
   return {
     documentId: registration.documentId,
     versionId: registration.versionId,
     versionNumber: registration.versionNumber,
-    status: "queued",
+    status: isReleased ? "queued" : "cancelled",
     likelyPreviousVersionOf: null,
   };
 }

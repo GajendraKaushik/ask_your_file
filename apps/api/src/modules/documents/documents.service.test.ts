@@ -19,7 +19,8 @@ describe("uploadDocument", () => {
   beforeEach(() => {
     vi.mocked(repository.registerDocumentUpload).mockResolvedValue(REGISTRATION);
     vi.mocked(repository.storeDocumentFile).mockResolvedValue();
-    vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue();
+    vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue(true);
+    vi.mocked(repository.removeDocumentFile).mockResolvedValue();
     vi.mocked(repository.cancelDocumentUpload).mockResolvedValue();
   });
 
@@ -37,6 +38,18 @@ describe("uploadDocument", () => {
       expect.objectContaining({ title: "Leave policy.pdf", mimeType: "application/pdf" }),
     );
     expect(repository.markDocumentUploadComplete).toHaveBeenCalledWith(db, REGISTRATION.versionId);
+  });
+
+  it("reports an upload overtaken by a newer one as cancelled and removes its file", async () => {
+    vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue(false);
+    const result = await uploadDocument(db, {
+      fileBuffer: PDF_BYTES,
+      fileName: "policy.pdf",
+      title: undefined,
+      replaceDocumentId: REGISTRATION.documentId,
+    });
+    expect(result.status).toBe("cancelled");
+    expect(repository.removeDocumentFile).toHaveBeenCalledWith(db, REGISTRATION.storagePath);
   });
 
   it("rolls the registration back when the file can't be stored", async () => {

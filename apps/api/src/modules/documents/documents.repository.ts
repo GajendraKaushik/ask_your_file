@@ -100,9 +100,21 @@ export async function storeDocumentFile(
   if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
 }
 
-export async function markDocumentUploadComplete(db: SupabaseClient, versionId: string): Promise<void> {
-  const { error } = await db.rpc("mark_document_upload_complete", { p_version_id: versionId });
+/** False when a newer upload of the same document cancelled this one in the meantime. */
+export async function markDocumentUploadComplete(
+  db: SupabaseClient,
+  versionId: string,
+): Promise<boolean> {
+  const { data: isReleased, error } = await db.rpc("mark_document_upload_complete", {
+    p_version_id: versionId,
+  });
   if (error) throw toAppErrorFromDatabase(error);
+  return isReleased === true;
+}
+
+export async function removeDocumentFile(db: SupabaseClient, storagePath: string): Promise<void> {
+  const { error } = await db.storage.from(DOCUMENTS_BUCKET).remove([storagePath]);
+  if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
 }
 
 export async function cancelDocumentUpload(db: SupabaseClient, versionId: string): Promise<void> {
