@@ -53,3 +53,13 @@ The same applies to creating documents: users may only rename (`update (title)`)
 **Why:** routes never use the service client (CLAUDE.md rule 2). A user who calls the database directly can at most forge an "assistant" message in their own chat, visible only to themselves.
 
 **Trade-off:** stored answers are trusted for display only; nothing downstream treats a stored assistant message as verified evidence.
+
+---
+
+## D-006 · The browser API client is built with its first consumer (CWYD-005 → CWYD-017)
+
+**Decision:** CWYD-005 delivers sign-in, session refresh in middleware and API token verification. The browser `apiClient` (token attach, refresh-and-retry on 401) is built in CWYD-017, together with the expired-token edge cases.
+
+**Why:** nothing calls the API from the browser until the documents UI exists; building the client earlier would leave unused code, which the dead-code rule forbids.
+
+**Trade-off:** none for users; the edge case simply moves to the task that can test it end to end.

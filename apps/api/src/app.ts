@@ -8,15 +8,20 @@ import { assignRequestId } from "./core/http/assign-request-id.js";
 import { createCorsMiddleware } from "./core/http/create-cors-middleware.js";
 import { createIpRateLimiter } from "./core/http/create-ip-rate-limiter.js";
 import { createSecurityHeadersMiddleware } from "./core/http/create-security-headers-middleware.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import { createRequireAuth } from "./modules/auth/require-auth.js";
+import type { AccessTokenVerifier } from "./modules/auth/verify-access-token.js";
 
 const JSON_BODY_LIMIT = "32kb";
 
 interface AppDependencies {
   config: AppConfig;
   logger: Logger;
+  verifyAccessToken: AccessTokenVerifier;
 }
 
-export function buildApp({ config, logger }: AppDependencies): Express {
+export function buildApp({ config, logger, verifyAccessToken }: AppDependencies): Express {
+  const requireAuth = createRequireAuth(verifyAccessToken);
   const app = express();
   app.set("trust proxy", 1);
 
@@ -33,6 +38,10 @@ export function buildApp({ config, logger }: AppDependencies): Express {
   // malformed or oversized bodies still count towards the limit.
   app.use(createIpRateLimiter(config.RATE_LIMIT_REQUESTS_PER_MINUTE));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
+
+  // Everything below requires a signed-in user, so a new router can't forget the guard.
+  app.use(requireAuth);
+  app.use(createAuthRouter());
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
   app.use(createErrorMiddleware());

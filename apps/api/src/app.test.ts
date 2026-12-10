@@ -1,16 +1,17 @@
 import { Writable } from "node:stream";
 import request from "supertest";
+import { currentUserResponseSchema } from "@cwyd/shared";
 import { describe, expect, it } from "vitest";
-import { buildApp } from "./app.js";
-import { loadConfig } from "./core/config/load-config.js";
 import { createLogger } from "./core/logger/create-logger.js";
+import {
+  buildTestApp,
+  TEST_ACCESS_TOKEN,
+  TEST_USER_ID,
+  TEST_WEB_ORIGIN,
+} from "./testing/build-test-app.js";
 
-const ALLOWED_ORIGIN = "http://localhost:3000";
-const silentLogger = createLogger("silent");
-const app = buildApp({
-  config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, NODE_ENV: "test" }),
-  logger: silentLogger,
-});
+const ALLOWED_ORIGIN = TEST_WEB_ORIGIN;
+const app = buildTestApp();
 
 describe("api foundation", () => {
   it("reports health without authentication", async () => {
@@ -19,8 +20,16 @@ describe("api foundation", () => {
     expect(response.body).toEqual({ status: "ok" });
   });
 
+  it("requires sign-in for every route except /health", async () => {
+    const response = await request(app).get("/anything-else");
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
   it("answers unknown routes with a typed 404 error and a request id", async () => {
-    const response = await request(app).get("/does-not-exist");
+    const response = await request(app)
+      .get("/does-not-exist")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`);
     expect(response.status).toBe(404);
     expect(response.body.code).toBe("ROUTE_NOT_FOUND");
     expect(response.body.requestId).toBe(response.headers["x-request-id"]);
@@ -38,6 +47,7 @@ describe("api foundation", () => {
   it("rejects a JSON body over the size limit with 413", async () => {
     const response = await request(app)
       .post("/does-not-exist")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`)
       .set("Content-Type", "application/json")
       .send(JSON.stringify({ padding: "x".repeat(40_000) }));
     expect(response.status).toBe(413);
@@ -45,10 +55,7 @@ describe("api foundation", () => {
   });
 
   it("throttles an IP after its per-minute limit but never throttles /health", async () => {
-    const strictApp = buildApp({
-      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, RATE_LIMIT_REQUESTS_PER_MINUTE: "2" }),
-      logger: silentLogger,
-    });
+    const strictApp = buildTestApp({ environment: { RATE_LIMIT_REQUESTS_PER_MINUTE: "2" } });
     await request(strictApp).get("/anything");
     await request(strictApp).get("/anything");
     const throttled = await request(strictApp).get("/anything");
@@ -90,10 +97,7 @@ describe("api foundation", () => {
         },
       }),
     );
-    const loggingApp = buildApp({
-      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN }),
-      logger: capturingLogger,
-    });
+    const loggingApp = buildTestApp({ logger: capturingLogger });
 
     await request(loggingApp)
       .post("/chats")
@@ -101,5 +105,25 @@ describe("api foundation", () => {
       .send('{"question":"what is my salary at ACME-SENTINEL');
 
     expect(loggedLines.join("")).not.toContain("ACME-SENTINEL");
+  });
+
+  it("rejects /me without a bearer token", async () => {
+    const response = await request(app).get("/me");
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("rejects /me with an invalid token", async () => {
+    const response = await request(app).get("/me").set("Authorization", "Bearer forged");
+    expect(response.status).toBe(401);
+  });
+
+  it("identifies the caller only from the verified token", async () => {
+    const response = await request(app)
+      .get("/me?userId=someone-else")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`)
+      .set("X-User-Id", "someone-else");
+    expect(response.status).toBe(200);
+    expect(currentUserResponseSchema.parse(response.body)).toEqual({ userId: TEST_USER_ID });
   });
 });

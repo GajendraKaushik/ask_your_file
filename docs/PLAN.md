@@ -195,14 +195,13 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-005: Authentication (API + web)
 `feature/CWYD-005_authentication` · P0 · 1.5h · deps: 003, 004
 
-**Scope:** API `requireAuth` (verifies the JWT via the Supabase JWKS endpoint, sets `req.auth.userId`); `createUserScopedDbClient(accessToken)`; `createServiceDbClient()` importable only from `modules/ingestion/worker`. Web: sign-up, login, email-confirm, logout and forgot-password pages; `@supabase/ssr` cookie session; route protection middleware; Turnstile on sign-up; `apiClient` that attaches the token and refreshes it once on 401.
+**Scope:** API `requireAuth` (verifies the JWT via the Supabase JWKS endpoint, falling back to Supabase Auth for unknown keys; sets `req.auth`) and `GET /me`. Web: sign-up, login, email-confirm, logout and forgot-password pages; `@supabase/ssr` cookie session; route protection middleware (session refresh on every request); Turnstile on sign-up, sign-in, reset and resend. The browser `apiClient` moves to CWYD-017, its first consumer (D-006).
 
 **AC:** every route except `/health` requires auth; user identity is never read from the request body or query.
-**EC:** expired token → silent refresh, then retry once, then redirect to login; unconfirmed email shows a "check your inbox" state; wrong password shows a generic message (no hint whether the account exists); session expires during an upload → the upload resumes after login or shows a clear error.
+**EC:** unconfirmed email shows a "check your inbox" state with a resend option; wrong password shows a generic message (no hint whether the account exists); a crafted `next` link can't redirect off-site; tokens signed with a legacy shared secret are still accepted.
 
 **Commits**
 - `CWYD-005 feat(auth): verify supabase jwt against jwks in require-auth middleware`
-- `CWYD-005 feat(db): create per-request user-scoped supabase client`
 - `CWYD-005 feat(web): add sign-up, login and email confirmation pages`
 - `CWYD-005 feat(web): protect app routes and refresh expired sessions`
 - `CWYD-005 feat(web): add turnstile captcha to sign-up form`
@@ -227,7 +226,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-007: Document upload
 `feature/CWYD-007_document_upload` · P0 · 1.5h · deps: 005
 
-**Scope:** `POST /documents` (multer memory storage, 20 MB limit); `validateUploadedFile` (magic bytes via `file-type`, allowlist PDF/DOCX/TXT/MD); `sanitizeFileName`; `computeSha256`; then the `register_document_upload` security-definer function (quota checks, duplicate detection per user, document + queued version + job in `awaiting_upload`, all in one transaction); storage write to `{userId}/{documentId}/v{n}.{ext}` with the user's token (the storage policy only accepts registered paths); then `mark_document_upload_complete` moves the job to `queued`; `GET /documents` (list with status); `GET /documents/:id`.
+**Scope:** `POST /documents` (multer memory storage, 20 MB limit); `validateUploadedFile` (magic bytes via `file-type`, allowlist PDF/DOCX/TXT/MD); `sanitizeFileName`; `computeSha256`; `createUserScopedDbClient(config, accessToken)`; then the `register_document_upload` security-definer function (quota checks, duplicate detection per user, document + queued version + job in `awaiting_upload`, all in one transaction); storage write to `{userId}/{documentId}/v{n}.{ext}` with the user's token (the storage policy only accepts registered paths); then `mark_document_upload_complete` moves the job to `queued`; `GET /documents` (list with status); `GET /documents/:id`.
 
 **AC:** the response returns immediately with `status: queued`; the UI can poll status.
 **EC:** empty file; file over 20 MB; `.pdf` that is really an `.exe`; unsupported type; identical file uploaded twice → `DUPLICATE_DOCUMENT` with a link to the existing one; quota exceeded; filename with path traversal, emoji or 300 characters; two uploads at once; storage write fails → no orphan DB row (compensating delete).
@@ -244,7 +243,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-008: Ingestion job queue and worker
 `feature/CWYD-008_ingestion_worker` · P0 · 1h · deps: 007
 
-**Scope:** a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `markJobProgress`, `markJobFailed` (user-facing reason + internal detail), and retries with backoff (max 3) for transient errors only. `recoverStaleJobs` runs on boot (`processing` > 10 min → re-queue). Before parsing, the worker checks the downloaded file's SHA-256 and size against the version row (a user could swap the file while the version is still queued). The worker loop runs in-process on the free tier and can also be started standalone (`npm run worker`). The pipeline is a list of stages run by `runIngestionPipeline`.
+**Scope:** `createServiceDbClient()` (importable only from `modules/ingestion/worker` and `modules/account`, enforced by ESLint `no-restricted-imports`); a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `markJobProgress`, `markJobFailed` (user-facing reason + internal detail), and retries with backoff (max 3) for transient errors only. `recoverStaleJobs` runs on boot (`processing` > 10 min → re-queue). Before parsing, the worker checks the downloaded file's SHA-256 and size against the version row (a user could swap the file while the version is still queued). The worker loop runs in-process on the free tier and can also be started standalone (`npm run worker`). The pipeline is a list of stages run by `runIngestionPipeline`.
 
 **AC:** a crash mid-job never leaves a document stuck in `processing` forever; permanent errors (corrupt PDF) don't retry.
 **EC:** document deleted while its job runs → the worker detects it and stops without inserting chunks; two worker instances never claim the same job.
@@ -391,10 +390,10 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-017: Web: documents experience
 `feature/CWYD-017_web_documents_ui` · P0 · 2h · deps: 007, 005
 
-**Scope:** an app shell (sidebar + main + source drawer); `UploadDropzone` (drag-drop, client-side type and size check, progress); `DocumentList` with status badges and polling (TanStack Query, polling stops when all are ready); trust card; replace-version action; delete confirmation dialog; empty states; toasts; a cold-start "waking up the server…" banner.
+**Scope:** `apiClient` (attaches the access token; on 401 refreshes the session once and retries, then sends the user to login keeping their place); an app shell (sidebar + main + source drawer); `UploadDropzone` (drag-drop, client-side type and size check, progress); `DocumentList` with status badges and polling (TanStack Query, polling stops when all are ready); trust card; replace-version action; delete confirmation dialog; empty states; toasts; a cold-start "waking up the server…" banner.
 
 **AC:** keyboard accessible (tab order, focus rings, aria labels); works at 375 px mobile width.
-**EC:** offline / API unreachable; upload interrupted; 0 documents; 25 documents (list scrolls); very long filenames truncate with a tooltip; a failed document shows its reason and a retry or delete option.
+**EC:** offline / API unreachable; upload interrupted; 0 documents; 25 documents (list scrolls); very long filenames truncate with a tooltip; a failed document shows its reason and a retry or delete option. Session expires during an upload → the upload is retried after a silent refresh, or shows a clear "sign in again" error.
 
 **Commits**
 - `CWYD-017 feat(web): add app shell with documents sidebar and source drawer`
@@ -525,7 +524,7 @@ Every row must have an automated test or a documented manual check before submis
 
 | Area | Edge case | Expected behaviour | Task |
 |---|---|---|---|
-| Auth | Expired access token | Silent refresh, retry once, else login | 005 |
+| Auth | Expired access token | Silent refresh, retry once, else login | 017 |
 | Auth | Unconfirmed email | "Check your inbox", resend option | 005 |
 | Auth | Forged `user_id` in body | Ignored; token identity used | 005/006 |
 | Isolation | B requests A's document / file / chat | 404 | 006 |
