@@ -372,7 +372,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-016: Answer pipeline (grounded, verified, streamed)
 `feature/CWYD-016_answer_pipeline` · P0 · 2.5h · deps: 014, 015
 
-**Scope:** `classifyMessageIntent` (greeting / help / off-topic / document question); `rewriteFollowUpQuestion` (last 4 turns); `buildGroundedPrompt` (spotlighting data marks, `<doc>` delimiters, canary token); `parseAnswerJson` (zod); `verifyQuoteInChunk` (normalised fuzzy match ≥ 0.9); `dropUnverifiedClaims`; `resolveAnswerState` (answered / partial / conflicting / not_found); `detectCanaryLeak`; SSE streaming (`POST /chats/:id/messages`); persistence of messages with citation chunk IDs; the trace (counts per stage).
+**Scope:** `classifyMessageIntent` (greeting / help / off-topic / document question); `rewriteFollowUpQuestion` (last 4 turns); `buildGroundedPrompt` (spotlighting data marks, `<doc>` delimiters, canary token); `parseAnswerJson` (zod); `verifyQuoteInChunk` (normalised fuzzy match ≥ 0.9); `dropUnverifiedClaims`; `resolveAnswerState` (answered / partial / conflicting / not_found); `detectCanaryLeak`; SSE streaming (`POST /chats/:id/messages`); persistence of messages with the answer snapshot and cited document IDs; the trace (counts per stage).
 
 **AC:** an answer can only show a claim whose quote exists in a retrieved chunk of the user's active documents.
 **EC:** a greeting is answered without retrieval; off-topic → polite scope message; empty or > 1000-character question; the LLM invents a quote → the claim is dropped; all claims dropped → `not_found`; conflicting sources → both shown; the canary appears in output → blocked and logged; the client disconnects mid-stream → generation is aborted (no wasted quota); a question in another language → answered if evidence exists, else `not_found`.
@@ -384,7 +384,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 - `CWYD-016 feat(chat): verify every claimed quote against its source chunk`
 - `CWYD-016 feat(chat): resolve answer state from verified claims`
 - `CWYD-016 feat(chat): stream answers over sse and abort on disconnect`
-- `CWYD-016 feat(chat): persist messages with citation chunk references`
+- `CWYD-016 feat(chat): persist messages with answer snapshot and cited documents`
 
 ---
 

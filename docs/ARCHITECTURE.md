@@ -181,13 +181,14 @@ erDiagram
     uuid user_id FK
     int version_number
     text storage_path
-    bigint byte_size
     text sha256
     text mime_type
+    bigint byte_size
     int page_count
-    text status "queued|processing|ready|failed|superseded"
+    text status "queued|processing|ready|failed|superseded|cancelled"
     text failure_code
-    bool is_active
+    int progress_percent
+    bool is_active "only when status = ready"
     jsonb trust_report
     jsonb change_summary
   }
@@ -197,6 +198,7 @@ erDiagram
     uuid document_id FK
     uuid user_id FK
     uuid parent_chunk_id "row unit to parent table"
+    int chunk_index
     text kind "text|table|table_row"
     text content
     text heading_path
@@ -210,9 +212,10 @@ erDiagram
     uuid id PK
     uuid version_id FK
     uuid user_id FK
-    text status
+    text status "awaiting_upload|queued|processing|done|failed|cancelled"
     int attempts
-    int progress_percent
+    text last_error "worker-only"
+    timestamptz run_after
     timestamptz locked_at
   }
   CHATS {
@@ -226,21 +229,19 @@ erDiagram
     uuid user_id FK
     text role
     text content
-    text answer_state
     jsonb answer "AnswerResult snapshot"
     uuid_array cited_document_ids
-    jsonb trace
   }
   USAGE_COUNTERS {
     uuid user_id PK
-    date day PK
+    date usage_day PK
     int questions
     int uploads
   }
 ```
 
 Notes
-- `user_id` is **denormalised onto every table**, so each RLS policy is a single indexed equality check (fast, and impossible to get wrong through a join).
+- `user_id` is **denormalised onto every table**, so each RLS policy is a single indexed equality check. Composite foreign keys (`(document_id, user_id) → documents (id, user_id)` and so on) guarantee a child row always has the same owner as its parent.
 - A partial unique index guarantees **at most one active version per document**: `unique (document_id) where is_active`.
 - Vector search is **exact** over the caller's active chunks (filtered by the indexed `user_id`), not an HNSW index: per-user collections are small, exact search has perfect recall, and filtered HNSW is known to lose results. See D-003. `chunks.fts` uses a GIN index.
 - Messages keep a snapshot of the answer (so old chats render without re-running anything) and the list of `cited_document_ids`. Deleting a document redacts every message whose `cited_document_ids` contains it (GIN-indexed).
