@@ -8,7 +8,9 @@ describe("loadConfig", () => {
   });
 
   it("normalises origins with a trailing slash or path to their bare origin", () => {
-    const config = loadConfig({ WEB_ORIGINS: "https://cwyd.example.com/, http://localhost:3000/app" });
+    const config = loadConfig({
+      WEB_ORIGINS: "https://cwyd.example.com/, http://localhost:3000/app",
+    });
     expect(config.WEB_ORIGINS).toEqual(["https://cwyd.example.com", "http://localhost:3000"]);
   });
 

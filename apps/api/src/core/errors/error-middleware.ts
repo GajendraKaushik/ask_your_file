@@ -36,7 +36,10 @@ export function createErrorMiddleware(): ErrorRequestHandler {
       request.log.error({ code: appError.code, err: error }, "request failed");
     } else {
       // Client errors are logged without the raw error: body-parser errors carry the request body.
-      request.log.warn({ code: appError.code, detail: appError.internalDetail }, "request rejected");
+      request.log.warn(
+        { code: appError.code, detail: appError.internalDetail },
+        "request rejected",
+      );
     }
 
     // A response that already started streaming can't carry a JSON error; cut the connection so
