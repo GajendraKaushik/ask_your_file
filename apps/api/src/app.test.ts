@@ -1,5 +1,6 @@
 import { Writable } from "node:stream";
 import express from "express";
+import { pinoHttp } from "pino-http";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
@@ -19,10 +20,11 @@ const app = buildApp({
 function buildAppThatThrows(error: unknown) {
   return express()
     .use(assignRequestId)
+    .use(pinoHttp({ logger: silentLogger }))
     .get("/explode", () => {
       throw error;
     })
-    .use(createErrorMiddleware(silentLogger));
+    .use(createErrorMiddleware());
 }
 
 describe("api foundation", () => {

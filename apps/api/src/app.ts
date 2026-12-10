@@ -37,6 +37,6 @@ export function buildApp({ config, logger }: AppDependencies): Express {
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
-  app.use(createErrorMiddleware(logger));
+  app.use(createErrorMiddleware());
   return app;
 }

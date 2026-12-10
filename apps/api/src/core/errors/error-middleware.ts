@@ -1,6 +1,5 @@
 import type { ApiError } from "@cwyd/shared";
 import type { ErrorRequestHandler } from "express";
-import type { Logger } from "pino";
 import { ZodError } from "zod";
 import { AppError } from "./app-error.js";
 
@@ -30,17 +29,14 @@ function toAppError(error: unknown): AppError {
 }
 
 /** The only place errors become HTTP responses. Never sends stack traces or internal detail. */
-export function createErrorMiddleware(logger: Logger): ErrorRequestHandler {
+export function createErrorMiddleware(): ErrorRequestHandler {
   return (error, request, response, _next) => {
     const appError = toAppError(error);
     if (appError.httpStatus >= 500) {
-      logger.error({ requestId: request.requestId, code: appError.code, err: error }, "request failed");
+      request.log.error({ code: appError.code, err: error }, "request failed");
     } else {
       // Client errors are logged without the raw error: body-parser errors carry the request body.
-      logger.warn(
-        { requestId: request.requestId, code: appError.code, detail: appError.internalDetail },
-        "request rejected",
-      );
+      request.log.warn({ code: appError.code, detail: appError.internalDetail }, "request rejected");
     }
 
     // A response that already started streaming can't carry a JSON error; cut the connection so
