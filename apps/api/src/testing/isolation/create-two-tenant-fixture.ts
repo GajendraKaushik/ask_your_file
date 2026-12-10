@@ -76,6 +76,8 @@ interface TestTenant {
 export interface TwoTenantFixture {
   tenantA: TestTenant;
   tenantB: TestTenant;
+  /** Service-role client for checking outcomes behind RLS; never used to perform an attack. */
+  admin: SupabaseClient;
 }
 
 async function signIn(environment: IsolationEnvironment, email: string, password: string) {
@@ -175,5 +177,5 @@ export async function createTwoTenantFixture(
 ): Promise<TwoTenantFixture> {
   const tenantA = await createTenant(environment, registry, "a");
   const tenantB = await createTenant(environment, registry, "b");
-  return { tenantA, tenantB };
+  return { tenantA, tenantB, admin: registry.admin };
 }

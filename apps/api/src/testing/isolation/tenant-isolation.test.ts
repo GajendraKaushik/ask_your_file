@@ -18,6 +18,7 @@ if (!isolationEnvironment && process.env.CI) {
   throw new Error("TEST_SUPABASE_* must be set in CI; the isolation suite may never be skipped there.");
 }
 const SETUP_TIMEOUT_MS = 60_000;
+const PERMISSION_DENIED = "42501";
 
 /**
  * Cross-tenant checks against a real Supabase stack: user B attacks user A's data through the API
@@ -131,9 +132,18 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
   });
 
   it("refuses to let user B create a document owned by user A", async () => {
+    const forgedTitle = `forged-${fixture.tenantB.userId}`;
     const { error } = await fixture.tenantB.db
       .from("documents")
-      .insert({ user_id: fixture.tenantA.userId, title: "forged" });
-    expect(error).not.toBeNull();
+      .insert({ user_id: fixture.tenantA.userId, title: forgedTitle });
+    const { data: forgedDocuments } = await fixture.admin
+      .from("documents")
+      .select("id")
+      .eq("title", forgedTitle);
+
+    expect(error?.code).toBe(PERMISSION_DENIED);
+    expect(forgedDocuments).toEqual([]);
   });
+
+  it.todo("CWYD-007: an upload whose body names user A is saved under user B");
 });
