@@ -28,7 +28,8 @@ create policy messages_owner_all on public.messages
   with check (user_id = (select auth.uid()));
 
 -- Read-only for users: these rows are written by the ingestion worker or by
--- security-definer functions, never directly by a client.
+-- security-definer functions, never directly by a client. Ingestion jobs are worker-internal
+-- (they hold raw error text); users see progress and failures on document_versions instead.
 drop policy if exists document_versions_owner_select on public.document_versions;
 create policy document_versions_owner_select on public.document_versions
   for select to authenticated
@@ -36,11 +37,6 @@ create policy document_versions_owner_select on public.document_versions
 
 drop policy if exists chunks_owner_select on public.chunks;
 create policy chunks_owner_select on public.chunks
-  for select to authenticated
-  using (user_id = (select auth.uid()));
-
-drop policy if exists ingestion_jobs_owner_select on public.ingestion_jobs;
-create policy ingestion_jobs_owner_select on public.ingestion_jobs
   for select to authenticated
   using (user_id = (select auth.uid()));
 

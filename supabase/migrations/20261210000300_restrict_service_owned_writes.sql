@@ -8,6 +8,8 @@ revoke all on public.documents, public.document_versions, public.chunks, public.
 revoke insert, update, delete on public.document_versions, public.chunks, public.ingestion_jobs,
   public.usage_counters from authenticated;
 
+revoke select on public.ingestion_jobs from authenticated;
+
 -- Documents are created by the upload function (quota and caps checked there); users may only
 -- rename them. Deletion stays with the owner because the deletion flow runs as the user.
 revoke insert, update on public.documents from authenticated;
