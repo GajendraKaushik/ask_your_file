@@ -1,6 +1,7 @@
 -- Returns the caller's best vector and keyword candidates from active versions only, with the
 -- rank of each candidate in both lists (null when absent) so the API can fuse them with RRF.
 -- security invoker: RLS applies, and the explicit user filter keeps the plan on the user index.
+-- match_count is clamped to 1..100 because the function is callable directly over RPC.
 
 create or replace function public.search_chunks_hybrid(
   query_embedding extensions.vector(384),
@@ -27,7 +28,10 @@ stable
 security invoker
 set search_path = public, extensions
 as $$
-  with eligible_chunks as materialized (
+  with bounded as (
+    select least(greatest(coalesce(match_count, 20), 1), 100) as row_limit
+  ),
+  eligible_chunks as materialized (
     select c.*
     from public.chunks c
     join public.document_versions v on v.id = c.version_id
@@ -39,7 +43,7 @@ as $$
     select e.id, row_number() over (order by e.embedding <=> query_embedding)::integer as rank
     from eligible_chunks e
     order by e.embedding <=> query_embedding
-    limit match_count
+    limit (select row_limit from bounded)
   ),
   keyword_query as (
     select websearch_to_tsquery('english', coalesce(query_text, '')) as query
@@ -50,7 +54,7 @@ as $$
     cross join keyword_query k
     where e.fts @@ k.query
     order by ts_rank_cd(e.fts, k.query) desc
-    limit match_count
+    limit (select row_limit from bounded)
   )
   select
     e.id, e.document_id, e.version_id, e.parent_chunk_id, e.kind, e.content, e.heading_path,
