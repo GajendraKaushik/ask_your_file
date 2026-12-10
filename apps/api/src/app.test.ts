@@ -1,16 +1,16 @@
 import { Writable } from "node:stream";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
-import { buildApp } from "./app.js";
-import { loadConfig } from "./core/config/load-config.js";
 import { createLogger } from "./core/logger/create-logger.js";
+import {
+  buildTestApp,
+  TEST_ACCESS_TOKEN,
+  TEST_USER_ID,
+  TEST_WEB_ORIGIN,
+} from "./testing/build-test-app.js";
 
-const ALLOWED_ORIGIN = "http://localhost:3000";
-const silentLogger = createLogger("silent");
-const app = buildApp({
-  config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, NODE_ENV: "test" }),
-  logger: silentLogger,
-});
+const ALLOWED_ORIGIN = TEST_WEB_ORIGIN;
+const app = buildTestApp();
 
 describe("api foundation", () => {
   it("reports health without authentication", async () => {
@@ -45,10 +45,7 @@ describe("api foundation", () => {
   });
 
   it("throttles an IP after its per-minute limit but never throttles /health", async () => {
-    const strictApp = buildApp({
-      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN, RATE_LIMIT_REQUESTS_PER_MINUTE: "2" }),
-      logger: silentLogger,
-    });
+    const strictApp = buildTestApp({ environment: { RATE_LIMIT_REQUESTS_PER_MINUTE: "2" } });
     await request(strictApp).get("/anything");
     await request(strictApp).get("/anything");
     const throttled = await request(strictApp).get("/anything");
@@ -90,10 +87,7 @@ describe("api foundation", () => {
         },
       }),
     );
-    const loggingApp = buildApp({
-      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN }),
-      logger: capturingLogger,
-    });
+    const loggingApp = buildTestApp({ logger: capturingLogger });
 
     await request(loggingApp)
       .post("/chats")
@@ -101,5 +95,25 @@ describe("api foundation", () => {
       .send('{"question":"what is my salary at ACME-SENTINEL');
 
     expect(loggedLines.join("")).not.toContain("ACME-SENTINEL");
+  });
+
+  it("rejects /me without a bearer token", async () => {
+    const response = await request(app).get("/me");
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("rejects /me with an invalid token", async () => {
+    const response = await request(app).get("/me").set("Authorization", "Bearer forged");
+    expect(response.status).toBe(401);
+  });
+
+  it("identifies the caller only from the verified token", async () => {
+    const response = await request(app)
+      .get("/me?userId=someone-else")
+      .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`)
+      .set("X-User-Id", "someone-else");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ userId: TEST_USER_ID });
   });
 });

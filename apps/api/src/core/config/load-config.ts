@@ -18,6 +18,9 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
   RATE_LIMIT_REQUESTS_PER_MINUTE: z.coerce.number().int().positive().default(120),
   WEB_ORIGINS: commaSeparatedOriginsSchema,
+  SUPABASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, "")),
+  SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  SUPABASE_SECRET_KEY: z.string().min(1),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;
