@@ -1,8 +1,15 @@
+import { createRequire } from "node:module";
+import path from "node:path";
 import { MAX_PDF_PAGES } from "@cwyd/shared";
 import { getDocument, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api.js";
 import { IngestionError } from "../../ingestion-error.js";
 import type { PdfPageText, PositionedTextItem } from "./pdf-text-types.js";
+
+/** pdf.js needs Adobe's character maps to read CJK fonts that don't embed their own. */
+const PDFJS_CMAP_DIRECTORY = `${path.dirname(
+  createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
+)}/cmaps/`;
 
 interface PdfViewport {
   width: number;
@@ -37,21 +44,25 @@ function toPositionedTextItem(item: TextItem, viewport: PdfViewport): Positioned
 }
 
 /** pdf.js reports problems by exception name; each maps to a message the user can act on. */
-function toPdfOpeningError(error: unknown): IngestionError {
+function toPdfReadError(error: unknown): IngestionError {
+  if (error instanceof IngestionError) return error;
   const name = error instanceof Error ? error.name : "";
   const code = name === "PasswordException" ? "PDF_PASSWORD_PROTECTED" : "PDF_UNREADABLE";
   return new IngestionError(code, true, { cause: error, internalDetail: name || "unknown" });
 }
 
+/** Reads each page's text items. The caller's bytes are copied, because pdf.js takes ownership. */
 export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageText[]> {
   const loadingTask = getDocument({
-    data: pdfBytes,
+    data: pdfBytes.slice(),
+    cMapUrl: PDFJS_CMAP_DIRECTORY,
+    cMapPacked: true,
     isEvalSupported: false,
     disableFontFace: true,
     verbosity: VerbosityLevel.ERRORS,
   });
   const pdf = await loadingTask.promise.catch((error: unknown) => {
-    throw toPdfOpeningError(error);
+    throw toPdfReadError(error);
   });
 
   try {
@@ -69,6 +80,8 @@ export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageT
       page.cleanup();
     }
     return pages;
+  } catch (error) {
+    throw toPdfReadError(error);
   } finally {
     await loadingTask.destroy();
   }

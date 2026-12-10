@@ -17,7 +17,10 @@ const LETTER_WIDTH = 612;
 const LETTER_HEIGHT = 792;
 const DEFAULT_FONT_SIZE = 11;
 
-/** Builds a real PDF in memory so parser tests run against pdf.js, not hand-written fakes. */
+/**
+ * Builds a real PDF in memory so parser tests run against pdf.js, not hand-written fakes. Objects
+ * are written uncompressed so a test can damage a specific one.
+ */
 export async function createTestPdf(pages: TestPage[]): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
@@ -33,5 +36,5 @@ export async function createTestPdf(pages: TestPage[]): Promise<Uint8Array> {
       });
     }
   }
-  return document.save();
+  return document.save({ useObjectStreams: false });
 }
