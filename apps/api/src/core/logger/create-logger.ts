@@ -15,6 +15,7 @@ const REDACTED_LOG_PATHS = [
   "*.content",
   "*.text",
   "*.quote",
+  "err.body",
 ];
 
 export function createLogger(

@@ -31,9 +31,15 @@ function toAppError(error: unknown): AppError {
 export function createErrorMiddleware(logger: Logger): ErrorRequestHandler {
   return (error, request, response, _next) => {
     const appError = toAppError(error);
-    const logContext = { requestId: request.requestId, code: appError.code, err: error };
-    if (appError.httpStatus >= 500) logger.error(logContext, "request failed");
-    else logger.warn(logContext, "request rejected");
+    if (appError.httpStatus >= 500) {
+      logger.error({ requestId: request.requestId, code: appError.code, err: error }, "request failed");
+    } else {
+      // Client errors are logged without the raw error: body-parser errors carry the request body.
+      logger.warn(
+        { requestId: request.requestId, code: appError.code, detail: appError.internalDetail },
+        "request rejected",
+      );
+    }
 
     if (response.headersSent) {
       response.end();

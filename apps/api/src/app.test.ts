@@ -1,3 +1,4 @@
+import { Writable } from "node:stream";
 import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
@@ -57,6 +58,30 @@ describe("api foundation", () => {
   it("replaces a malformed incoming request id with a fresh one", async () => {
     const response = await request(app).get("/health").set("X-Request-Id", "<script>");
     expect(response.headers["x-request-id"]).not.toBe("<script>");
+  });
+
+  it("keeps the body of a malformed JSON request out of the logs", async () => {
+    const loggedLines: string[] = [];
+    const capturingLogger = createLogger(
+      "info",
+      new Writable({
+        write(chunk, _encoding, done) {
+          loggedLines.push(String(chunk));
+          done();
+        },
+      }),
+    );
+    const loggingApp = buildApp({
+      config: loadConfig({ WEB_ORIGINS: ALLOWED_ORIGIN }),
+      logger: capturingLogger,
+    });
+
+    await request(loggingApp)
+      .post("/chats")
+      .set("Content-Type", "application/json")
+      .send('{"question":"what is my salary at ACME-SENTINEL');
+
+    expect(loggedLines.join("")).not.toContain("ACME-SENTINEL");
   });
 
   it("never leaks internal error details or stack traces", async () => {
