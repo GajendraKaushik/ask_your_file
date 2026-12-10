@@ -1,0 +1,88 @@
+import type { DocumentSummary, UploadDocumentResponse } from "@cwyd/shared";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError } from "../../core/errors/app-error.js";
+import { computeSha256 } from "./compute-sha256.js";
+import {
+  cancelDocumentUpload,
+  findDocumentRow,
+  listDocumentRows,
+  markDocumentUploadComplete,
+  registerDocumentUpload,
+  removeDocumentFile,
+  storeDocumentFile,
+} from "./documents.repository.js";
+import { toDocumentSummary } from "./to-document-summary.js";
+import { toDocumentTitle } from "./to-document-title.js";
+import { validateUploadedFile } from "./upload-validation.js";
+
+interface DocumentUpload {
+  fileBuffer: Buffer;
+  fileName: string;
+  /** The browser's own file name (UTF-8); preferred over the multipart filename. */
+  title: string | undefined;
+  replaceDocumentId: string | undefined;
+}
+
+/** Undoes a registration; if that fails too, both errors are kept so neither cause is lost. */
+async function rollBackRegistration(
+  db: SupabaseClient,
+  versionId: string,
+  storageError: unknown,
+): Promise<void> {
+  try {
+    await cancelDocumentUpload(db, versionId);
+  } catch (rollbackError) {
+    throw new AppError("INTERNAL_ERROR", {
+      internalDetail: "file write failed and the registration could not be rolled back",
+      cause: new AggregateError([storageError, rollbackError]),
+    });
+  }
+}
+
+/**
+ * Validates the bytes, registers the upload (caps, duplicates, versioning), stores the file in
+ * the user's folder and only then releases it for ingestion. A failed file write is rolled back.
+ */
+export async function uploadDocument(
+  db: SupabaseClient,
+  upload: DocumentUpload,
+): Promise<UploadDocumentResponse> {
+  const { mimeType, fileExtension } = await validateUploadedFile(upload.fileBuffer, upload.fileName);
+  const registration = await registerDocumentUpload(db, {
+    title: toDocumentTitle(upload.title ?? upload.fileName),
+    sha256: computeSha256(upload.fileBuffer),
+    mimeType,
+    byteSize: upload.fileBuffer.length,
+    fileExtension,
+    replaceDocumentId: upload.replaceDocumentId,
+  });
+
+  try {
+    await storeDocumentFile(db, registration.storagePath, upload.fileBuffer, mimeType);
+  } catch (storageError) {
+    await rollBackRegistration(db, registration.versionId, storageError);
+    throw storageError;
+  }
+  const isReleased = await markDocumentUploadComplete(db, registration.versionId);
+  if (!isReleased) await removeDocumentFile(db, registration.storagePath);
+
+  return {
+    documentId: registration.documentId,
+    versionId: registration.versionId,
+    versionNumber: registration.versionNumber,
+    status: isReleased ? "queued" : "cancelled",
+    likelyPreviousVersionOf: null,
+  };
+}
+
+export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary[]> {
+  const rows = await listDocumentRows(db);
+  return rows.map(toDocumentSummary).filter((summary) => summary !== null);
+}
+
+export async function getDocument(db: SupabaseClient, documentId: string): Promise<DocumentSummary> {
+  const row = await findDocumentRow(db, documentId);
+  const summary = row ? toDocumentSummary(row) : null;
+  if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");
+  return summary;
+}

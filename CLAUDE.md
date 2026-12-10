@@ -19,7 +19,7 @@ Read before working: `docs/PLAN.md` (tasks, acceptance criteria, edge cases) and
 
 ## Hard rules: never break these
 1. **Identity comes only from the verified JWT** (`req.auth.userId`). Never read a user ID from the body, query or params.
-2. **Request paths use `createUserScopedDbClient(token)` only.** `createServiceDbClient()` may be imported only in `modules/ingestion/worker/` and `modules/account/`. Every worker query filters by the job's `userId`.
+2. **Request paths use `createUserScopedDbClientFactory(connection)(accessToken)` only.** `createServiceDbClient()` may be imported only in `modules/ingestion/worker/` and `modules/account/`. Every worker query filters by the job's `userId`.
 3. **Every new table**: `user_id uuid not null default auth.uid() references auth.users on delete cascade`, RLS enabled, `using` + `with check` owner policy. Extend the isolation test suite for every new endpoint.
 4. **Other users' resources return 404**, never 403.
 5. **No claim reaches the user unless `verifyQuoteInChunk` passed.** The evidence gate runs before any LLM call. Only active versions are searchable.

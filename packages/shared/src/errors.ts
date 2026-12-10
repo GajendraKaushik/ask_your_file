@@ -31,6 +31,10 @@ export const ERROR_CODES = [
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
+export function isErrorCode(value: string): value is ErrorCode {
+  return (ERROR_CODES as readonly string[]).includes(value);
+}
+
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   UNAUTHENTICATED: "Your session has ended. Please sign in again.",
   VALIDATION_FAILED: "Some of the information sent was invalid. Please check it and try again.",
@@ -70,6 +74,8 @@ export const apiErrorSchema = z.object({
   code: z.enum(ERROR_CODES),
   message: z.string(),
   requestId: z.string(),
+  /** Set with DUPLICATE_DOCUMENT so the client can link to the document already uploaded. */
+  existingDocumentId: z.uuid().optional(),
 });
 
 export type ApiError = z.infer<typeof apiErrorSchema>;

@@ -72,7 +72,7 @@ RAG/
 │  │     │  ├─ errors/                # AppError, errorToApiResponse, error middleware
 │  │     │  ├─ logger/                # pino instance with redaction paths
 │  │     │  ├─ http/                  # requestId, rateLimit, cors, security headers
-│  │     │  └─ db/                    # createUserScopedDbClient, createServiceDbClient
+│  │     │  └─ supabase/              # createUserScopedDbClientFactory, createServiceDbClient
 │  │     ├─ modules/
 │  │     │  ├─ auth/                  # requireAuth middleware
 │  │     │  ├─ documents/             # upload, list, get, file-url, delete
@@ -145,7 +145,7 @@ routes  →  service  →  repository  →  db client
 |---|---|---|
 | Functions | `verbNoun`, saying exactly what happens | `verifyQuoteInChunk`, `activateDocumentVersion`, `detectHiddenTextItems` |
 | Booleans | `is/has/can/should` | `isGlobalBudgetExhausted`, `hasReadyDocuments` |
-| Factories | `create*` | `createFallbackLlmChain`, `createUserScopedDbClient` |
+| Factories | `create*` | `createFallbackLlmChain`, `createUserScopedDbClientFactory` |
 | Files | kebab-case; one main export | `verify-quote-in-chunk.ts` |
 | React components | PascalCase, noun | `CitationChip`, `AnswerStateBanner` |
 | Hooks | `use*` + what they return | `useDocumentsWithStatus` |
@@ -382,7 +382,7 @@ Either gate alone leaks errors. Together they make "wrong but confident" structu
 | # | Layer | Mechanism |
 |---|---|---|
 | 1 | API edge | `requireAuth` on every route except `/health` |
-| 2 | DB connection | `createUserScopedDbClient(token)`: Postgres runs queries as the user, so `auth.uid()` is set |
+| 2 | DB connection | `createUserScopedDbClientFactory(connection)(accessToken)`: Postgres runs queries as the user, so `auth.uid()` is set |
 | 3 | Row-Level Security | `using` + `with check (user_id = (select auth.uid()))` on every table; writes to chunks and versions revoked from `authenticated` |
 | 4 | Search | `search_chunks_hybrid()` is `security invoker`, filters `user_id = auth.uid()` and `is_active` explicitly |
 | 5 | Files | Private bucket, path `{userId}/…`, folder policy; 60-second signed URLs created with the user's client |

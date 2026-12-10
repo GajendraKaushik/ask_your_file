@@ -1,8 +1,10 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Logger } from "pino";
 import { buildApp } from "../app.js";
 import { loadConfig } from "../core/config/load-config.js";
 import { createLogger } from "../core/logger/create-logger.js";
 import { AppError } from "../core/errors/app-error.js";
+import type { UserScopedDbClientFactory } from "../core/supabase/create-user-scoped-db-client-factory.js";
 import type { AccessTokenVerifier } from "../modules/auth/verify-access-token.js";
 
 export const TEST_WEB_ORIGIN = "http://localhost:3000";
@@ -23,6 +25,14 @@ const acceptTestTokenOnly: AccessTokenVerifier = async (accessToken) => {
   return { userId: TEST_USER_ID };
 };
 
+/** Unit tests have no database: any attempt to use one fails loudly instead of hanging. */
+const refuseDatabaseAccess: UserScopedDbClientFactory = () =>
+  new Proxy({} as SupabaseClient, {
+    get: () => {
+      throw new Error("unit tests have no database; inject a fake for this path");
+    },
+  });
+
 interface TestAppOptions {
   environment?: NodeJS.ProcessEnv;
   logger?: Logger;
@@ -33,5 +43,6 @@ export function buildTestApp({ environment = {}, logger }: TestAppOptions = {}) 
     config: loadConfig({ ...TEST_ENVIRONMENT, ...environment }),
     logger: logger ?? createLogger("silent"),
     verifyAccessToken: acceptTestTokenOnly,
+    createUserDbClient: refuseDatabaseAccess,
   });
 }

@@ -1,8 +1,9 @@
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { buildApp } from "../../app.js";
 import { loadConfig } from "../../core/config/load-config.js";
 import { createLogger } from "../../core/logger/create-logger.js";
+import { createUserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-supabase-access-token-verifier.js";
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {
@@ -47,6 +48,7 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       }),
       logger: createLogger("silent"),
       verifyAccessToken: createSupabaseAccessTokenVerifier(isolationEnvironment),
+      createUserDbClient: createUserScopedDbClientFactory(isolationEnvironment),
     });
   }
 
@@ -198,5 +200,80 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(error).not.toBeNull();
   });
 
-  it.todo("CWYD-007: an upload whose body names user A is saved under user B");
+  it("saves an upload under the caller even when the request names another user", async () => {
+    const response = await request(buildRealApp())
+      .post("/documents")
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+      .field("userId", fixture.tenantA.userId)
+      .field("user_id", fixture.tenantA.userId)
+      .attach("file", Buffer.from(`owned by B ${fixture.tenantB.userId}`), "ownership.txt");
+    expect(response.status).toBe(202);
+    const uploadedPath = `${fixture.tenantB.userId}/${response.body.documentId}/v1.txt`;
+    onTestFinished(async () => {
+      await fixture.admin.storage.from("documents").remove([uploadedPath]);
+    });
+
+    const { data: uploadedDocument } = await fixture.admin
+      .from("documents")
+      .select("user_id")
+      .eq("id", response.body.documentId)
+      .single();
+    expect(uploadedDocument?.user_id).toBe(fixture.tenantB.userId);
+  });
+  it("answers 404 when user B asks the API for user A's document", async () => {
+    const ownResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    const intruderResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    expect(ownResponse.status).toBe(200);
+    expect(intruderResponse.status).toBe(404);
+    expect(intruderResponse.body.code).toBe("DOCUMENT_NOT_FOUND");
+  });
+
+  it("lists only the caller's own documents", async () => {
+    const response = await request(buildRealApp())
+      .get("/documents")
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    const listedIds = (response.body.documents as { id: string }[]).map((document) => document.id);
+    expect(listedIds).toContain(fixture.tenantB.documentId);
+    expect(listedIds).not.toContain(fixture.tenantA.documentId);
+  });
+
+  it("refuses to let user B upload a new version of user A's document", async () => {
+    const response = await request(buildRealApp())
+      .post("/documents")
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+      .field("replaceDocumentId", fixture.tenantA.documentId)
+      .attach("file", Buffer.from(`hijack attempt ${fixture.tenantB.userId}`), "hijack.txt");
+    const { data: versionsOfA } = await fixture.admin
+      .from("document_versions")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(response.status).toBe(404);
+    expect(versionsOfA).toHaveLength(1);
+  });
+
+  it("points a duplicate upload at the document that already holds the file", async () => {
+    const fileText = `duplicate check ${fixture.tenantB.userId}`;
+    const upload = () =>
+      request(buildRealApp())
+        .post("/documents")
+        .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+        .attach("file", Buffer.from(fileText), "duplicate.txt");
+    const first = await upload();
+    onTestFinished(async () => {
+      await fixture.admin.storage
+        .from("documents")
+        .remove([`${fixture.tenantB.userId}/${first.body.documentId}/v1.txt`]);
+    });
+    const second = await upload();
+    expect(first.status).toBe(202);
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({
+      code: "DUPLICATE_DOCUMENT",
+      existingDocumentId: first.body.documentId,
+    });
+  });
 });
