@@ -28,7 +28,7 @@ create table if not exists public.document_versions (
     check (status in ('queued', 'processing', 'ready', 'failed', 'superseded', 'cancelled')),
   failure_code text,
   progress_percent integer not null default 0 check (progress_percent between 0 and 100),
-  is_active boolean not null default false,
+  is_active boolean not null default false check (not is_active or status = 'ready'),
   trust_report jsonb,
   change_summary jsonb,
   created_at timestamptz not null default now(),
