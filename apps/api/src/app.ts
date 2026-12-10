@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type Request, type Response } from "express";
 import { pinoHttp } from "pino-http";
 import type { Logger } from "pino";
 import type { AppConfig } from "./core/config/load-config.js";
@@ -23,7 +23,7 @@ export function buildApp({ config, logger }: AppDependencies): Express {
   app.set("trust proxy", 1);
 
   app.use(assignRequestId);
-  app.use(pinoHttp({ logger, genReqId: (request) => request.requestId }));
+  app.use(pinoHttp<Request, Response>({ logger, genReqId: (request) => request.requestId }));
   app.use(createSecurityHeadersMiddleware());
   app.use(createCorsMiddleware(config.WEB_ORIGINS));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
