@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'owner-a@example.test'),
@@ -36,6 +36,15 @@ from (values
   ('b1000000-0000-4000-8000-000000000001', 'b0000000-0000-4000-8000-00000000000d',
    'bbbbbbbb-0000-4000-8000-000000000002', 0, 'confidential refund clause for B')
 ) as v (version_id, document_id, user_id, chunk_index, content);
+
+insert into public.documents (id, user_id, title) values
+  ('b4000000-0000-4000-8000-00000000000d', 'bbbbbbbb-0000-4000-8000-000000000002', 'B upload');
+insert into public.document_versions
+  (id, document_id, user_id, version_number, storage_path, sha256, mime_type, byte_size)
+values
+  ('b4100000-0000-4000-8000-000000000001', 'b4000000-0000-4000-8000-00000000000d',
+   'bbbbbbbb-0000-4000-8000-000000000002', 1, 'bbbbbbbb-0000-4000-8000-000000000002/b4/v1.pdf',
+   repeat('e', 64), 'application/pdf', 10);
 
 insert into public.chats (id, user_id) values
   ('a3000000-0000-4000-8000-0000000000c1', 'aaaaaaaa-0000-4000-8000-000000000001');
@@ -174,6 +183,12 @@ select throws_ok(
 );
 
 select lives_ok(
+  $$insert into storage.objects (bucket_id, name)
+    values ('documents', 'bbbbbbbb-0000-4000-8000-000000000002/b4/v1.pdf')$$,
+  'uploads to a registered queued version path in the user''s folder are accepted'
+);
+
+select lives_ok(
   $$select * from public.search_chunks_hybrid(array_fill(0.01::real, array[384])::extensions.vector, 'refund', -5, null)$$,
   'a negative result count is clamped instead of failing'
 );
@@ -218,7 +233,7 @@ select is(
 
 select is(
   (select count(*) from public.documents where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'),
-  1::bigint,
+  2::bigint,
   'deleting one user leaves other users untouched'
 );
 
