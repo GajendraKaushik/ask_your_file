@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(22);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'uploader-a@example.test'),
@@ -125,6 +125,69 @@ select throws_ok(
   'P0001',
   'FILE_TOO_LARGE',
   'a single file can''t exceed the upload size limit'
+);
+
+select ok(
+  not public.mark_document_upload_complete((select version_id from first_upload)),
+  'an upload overtaken by a newer version can no longer be released'
+);
+
+-- A stored file whose write "failed" (timeout) keeps its version row, cancelled and counted.
+create temporary table stored_then_cancelled on commit drop as
+select * from public.register_document_upload(
+  'Timed out.pdf', repeat('9', 64), 'application/pdf', 1000, 'pdf', null
+);
+insert into storage.objects (bucket_id, name)
+values ('documents', (select storage_path from stored_then_cancelled));
+select public.cancel_document_upload((select version_id from stored_then_cancelled));
+
+select is(
+  (select status from public.document_versions
+   where id = (select version_id from stored_then_cancelled)),
+  'cancelled',
+  'cancelling after the file landed keeps the version so its bytes stay counted'
+);
+
+-- Replacing a document over and over can't grow storage past the cap.
+create function pg_temp.replace_until_refused(p_document_id uuid) returns text
+language plpgsql as $$
+declare
+  v_attempt integer;
+begin
+  for v_attempt in 1..20 loop
+    perform public.register_document_upload(
+      'Again.pdf', lpad(to_hex(v_attempt), 64, 'f'), 'application/pdf', 20 * 1024 * 1024, 'pdf',
+      p_document_id);
+  end loop;
+  return 'never refused';
+exception when others then
+  return sqlerrm;
+end $$;
+
+select is(
+  pg_temp.replace_until_refused((select document_id from first_upload)),
+  'STORAGE_LIMIT_REACHED',
+  'repeated replacements are refused once stored versions reach the storage cap'
+);
+
+reset role;
+insert into public.documents (user_id, title)
+select 'aaaaaaaa-0000-4000-8000-000000000001', 'Filler ' || n from generate_series(1, 25) as n;
+set local role authenticated;
+
+select throws_ok(
+  $$select * from public.register_document_upload(
+      'One too many.pdf', repeat('8', 64), 'application/pdf', 10, 'pdf', null)$$,
+  'P0001',
+  'DOCUMENT_LIMIT_REACHED',
+  'the per-user document cap is enforced'
+);
+
+select is(
+  (select count(*) from public.documents
+   where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' and title = 'One too many.pdf'),
+  0::bigint,
+  'a refused upload leaves no document behind'
 );
 
 -- User B ----------------------------------------------------------------------------------
