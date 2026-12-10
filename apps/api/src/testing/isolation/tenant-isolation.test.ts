@@ -14,11 +14,14 @@ import {
 } from "./create-two-tenant-fixture.js";
 
 const isolationEnvironment = readIsolationEnvironment();
+if (!isolationEnvironment && process.env.CI) {
+  throw new Error("TEST_SUPABASE_* must be set in CI; the isolation suite may never be skipped there.");
+}
 const SETUP_TIMEOUT_MS = 60_000;
 
 /**
- * Cross-tenant checks against a real Supabase test project: user B attacks user A's data through
- * the API and directly through Supabase with B's own token. Skipped unless TEST_SUPABASE_* is set.
+ * Cross-tenant checks against a real Supabase stack: user B attacks user A's data through the API
+ * and directly through Supabase with B's own token. Skipped locally unless TEST_SUPABASE_* is set.
  */
 describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () => {
   let fixture: TwoTenantFixture;

@@ -21,7 +21,7 @@
     "test": "vitest run --passWithNoTests",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run comments && npm run knip && npm run duplicates && npm run test",
     "prepare": "husky",
-    "test:isolation": "vitest run apps/api/src/testing/isolation"
+    "test:isolation": "CWYD_TEST_SUITE=isolation vitest run"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.1.0",

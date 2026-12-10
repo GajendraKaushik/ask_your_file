@@ -21,21 +21,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
-        env:
-          TEST_SUPABASE_URL: ${{ secrets.TEST_SUPABASE_URL }}
-          TEST_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
-          TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
       - run: node scripts/check-duplicate-commit-subjects.mjs
 
+  # Starts a throwaway local Supabase stack from this branch's migrations, so database and
+  # tenant-isolation tests always run against the current schema and need no secrets.
   database-tests:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - run: supabase db start
+      - run: supabase start
+      - name: Export local Supabase credentials for the isolation suite
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "TEST_SUPABASE_URL=$API_URL"
+            echo "TEST_SUPABASE_PUBLISHABLE_KEY=$ANON_KEY"
+            echo "TEST_SUPABASE_SECRET_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
       - run: supabase test db
+      - run: npm run test:isolation
 
   secret-scan:
     runs-on: ubuntu-latest
