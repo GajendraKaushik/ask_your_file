@@ -2,10 +2,15 @@ import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
+const webOriginSchema = z
+  .url({ protocol: /^https?$/ })
+  .transform((value) => new URL(value).origin);
+
+/** Browsers send `Origin` without a path or trailing slash, so each entry is reduced to that form. */
 const commaSeparatedOriginsSchema = z
   .string()
   .transform((value) => value.split(",").map((origin) => origin.trim()).filter(Boolean))
-  .pipe(z.array(z.url()).min(1));
+  .pipe(z.array(webOriginSchema).min(1));
 
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

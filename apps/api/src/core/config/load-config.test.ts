@@ -7,6 +7,15 @@ describe("loadConfig", () => {
     expect(config.WEB_ORIGINS).toEqual(["http://localhost:3000", "https://cwyd.example.com"]);
   });
 
+  it("normalises origins with a trailing slash or path to their bare origin", () => {
+    const config = loadConfig({ WEB_ORIGINS: "https://cwyd.example.com/, http://localhost:3000/app" });
+    expect(config.WEB_ORIGINS).toEqual(["https://cwyd.example.com", "http://localhost:3000"]);
+  });
+
+  it("rejects origins that are not http or https", () => {
+    expect(() => loadConfig({ WEB_ORIGINS: "mailto:team@example.com" })).toThrow(/WEB_ORIGINS/);
+  });
+
   it("applies defaults for optional variables", () => {
     const config = loadConfig({ WEB_ORIGINS: "http://localhost:3000" });
     expect(config.PORT).toBe(4000);
