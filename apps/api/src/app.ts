@@ -4,7 +4,7 @@ import type { Logger } from "pino";
 import type { AppConfig } from "./core/config/load-config.js";
 import { AppError } from "./core/errors/app-error.js";
 import { createErrorMiddleware } from "./core/errors/error-middleware.js";
-import { assignRequestId } from "./core/http/request-id.js";
+import { assignRequestId } from "./core/http/assign-request-id.js";
 import { createCorsMiddleware } from "./core/http/create-cors-middleware.js";
 import { createIpRateLimiter } from "./core/http/create-ip-rate-limiter.js";
 import { createSecurityHeadersMiddleware } from "./core/http/create-security-headers-middleware.js";

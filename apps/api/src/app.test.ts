@@ -8,7 +8,7 @@ import { loadConfig } from "./core/config/load-config.js";
 import { AppError } from "./core/errors/app-error.js";
 import { createErrorMiddleware } from "./core/errors/error-middleware.js";
 import { createLogger } from "./core/logger/create-logger.js";
-import { assignRequestId } from "./core/http/request-id.js";
+import { assignRequestId } from "./core/http/assign-request-id.js";
 
 const ALLOWED_ORIGIN = "http://localhost:3000";
 const silentLogger = createLogger("silent");
