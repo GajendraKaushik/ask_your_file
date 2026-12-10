@@ -6,7 +6,7 @@ const webOriginSchema = z
   .url({ protocol: /^https?$/ })
   .transform((value) => new URL(value).origin);
 
-/** Browsers send `Origin` without a path or trailing slash, so each entry is reduced to that form. */
+/** Browsers send `Origin` without a path or trailing slash, so entries are reduced to that form. */
 const commaSeparatedOriginsSchema = z
   .string()
   .transform((value) => value.split(",").map((origin) => origin.trim()).filter(Boolean))
@@ -29,7 +29,10 @@ export class InvalidConfigError extends Error {
   }
 }
 
-/** Reads and validates the environment once at boot; never logs values, only variable names. */
+/**
+ * Reads and validates the environment once at boot. The thrown error names the invalid
+ * variables, never their values.
+ */
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = configSchema.safeParse(environment);
   if (!parsed.success) {
