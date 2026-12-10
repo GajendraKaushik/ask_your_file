@@ -121,6 +121,19 @@ describe("parsePdf", () => {
     expect(allText).not.toMatch(/Page \d of 3/);
   });
 
+  it("keeps numbered headings at the top of each page", async () => {
+    const page = (step: number) => ({
+      runs: [
+        { text: `Step ${step}`, x: 72, top: 50, size: 16 },
+        { text: `Instructions for step ${step} of the setup are written here.`, x: 72, top: 100 },
+      ],
+    });
+    const headings = (await parsePdf(await createTestPdf([page(1), page(2), page(3)]))).blocks
+      .filter((block) => block.kind === "heading")
+      .map((block) => block.text);
+    expect(headings).toEqual(["Step 1", "Step 2", "Step 3"]);
+  });
+
   it("records page-relative boxes that point at each line", async () => {
     const paragraph = (await parsePolicyDocument()).blocks[1];
     expect(paragraph?.spans).toHaveLength(2);
