@@ -8,9 +8,11 @@ import { assignRequestId } from "./core/http/assign-request-id.js";
 import { createCorsMiddleware } from "./core/http/create-cors-middleware.js";
 import { createIpRateLimiter } from "./core/http/create-ip-rate-limiter.js";
 import { createSecurityHeadersMiddleware } from "./core/http/create-security-headers-middleware.js";
+import type { UserScopedDbClientFactory } from "./core/supabase/create-user-scoped-db-client.js";
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createRequireAuth } from "./modules/auth/require-auth.js";
 import type { AccessTokenVerifier } from "./modules/auth/verify-access-token.js";
+import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 
 const JSON_BODY_LIMIT = "32kb";
 
@@ -18,9 +20,15 @@ interface AppDependencies {
   config: AppConfig;
   logger: Logger;
   verifyAccessToken: AccessTokenVerifier;
+  createUserDbClient: UserScopedDbClientFactory;
 }
 
-export function buildApp({ config, logger, verifyAccessToken }: AppDependencies): Express {
+export function buildApp({
+  config,
+  logger,
+  verifyAccessToken,
+  createUserDbClient,
+}: AppDependencies): Express {
   const requireAuth = createRequireAuth(verifyAccessToken);
   const app = express();
   app.set("trust proxy", 1);
@@ -42,6 +50,7 @@ export function buildApp({ config, logger, verifyAccessToken }: AppDependencies)
   // Everything below requires a signed-in user, so a new router can't forget the guard.
   app.use(requireAuth);
   app.use(createAuthRouter());
+  app.use(createDocumentsRouter(createUserDbClient));
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
   app.use(createErrorMiddleware());
