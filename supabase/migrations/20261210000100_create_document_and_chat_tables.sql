@@ -50,7 +50,7 @@ create table if not exists public.chunks (
   version_id uuid not null,
   document_id uuid not null,
   user_id uuid not null references auth.users (id) on delete cascade,
-  parent_chunk_id uuid references public.chunks (id) on delete cascade,
+  parent_chunk_id uuid,
   chunk_index integer not null check (chunk_index >= 0),
   kind text not null check (kind in ('text', 'table', 'table_row')),
   content text not null check (char_length(content) > 0),
@@ -61,8 +61,10 @@ create table if not exists public.chunks (
   embedding extensions.vector(384) not null,
   fts tsvector generated always as (to_tsvector('english', heading_path || ' ' || content)) stored,
   created_at timestamptz not null default now(),
+  unique (id, user_id),
   foreign key (version_id, document_id, user_id)
-    references public.document_versions (id, document_id, user_id) on delete cascade
+    references public.document_versions (id, document_id, user_id) on delete cascade,
+  foreign key (parent_chunk_id, user_id) references public.chunks (id, user_id) on delete cascade
 );
 
 create index if not exists chunks_user_id_idx on public.chunks (user_id);
