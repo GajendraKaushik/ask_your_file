@@ -8,6 +8,11 @@ revoke all on public.documents, public.document_versions, public.chunks, public.
 revoke insert, update, delete on public.document_versions, public.chunks, public.ingestion_jobs,
   public.usage_counters from authenticated;
 
+-- Documents are created by the upload function (quota and caps checked there); users may only
+-- rename them. Deletion stays with the owner because the deletion flow runs as the user.
+revoke insert, update on public.documents from authenticated;
+grant update (title) on public.documents to authenticated;
+
 -- TRUNCATE ignores RLS, and REFERENCES / TRIGGER are never needed by clients.
 revoke truncate, references, trigger on public.documents, public.document_versions, public.chunks,
   public.ingestion_jobs, public.chats, public.messages, public.usage_counters from authenticated;

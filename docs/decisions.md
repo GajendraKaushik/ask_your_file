@@ -40,4 +40,6 @@ Short records of design choices: what we chose, why, and what we gave up.
 
 **Why:** with plain owner RLS a user could, through the public API, insert fake chunks into their own index, mark a failed version active or reset their daily quota.
 
+The same applies to creating documents: users may only rename (`update (title)`) or delete their own documents; creation goes through the quota-checked upload function.
+
 **Trade-off:** each user-triggered write to these tables needs a small database function.
