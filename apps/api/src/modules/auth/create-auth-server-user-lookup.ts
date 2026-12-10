@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { STATELESS_CLIENT_OPTIONS } from "../../core/supabase/stateless-client-options.js";
 import type { FetchUserIdFromAuthServer } from "./verify-access-token.js";
 
 interface AuthServerConnection {
@@ -11,9 +12,7 @@ export function createAuthServerUserLookup({
   supabaseUrl,
   supabasePublishableKey,
 }: AuthServerConnection): FetchUserIdFromAuthServer {
-  const authClient = createClient(supabaseUrl, supabasePublishableKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  }).auth;
+  const authClient = createClient(supabaseUrl, supabasePublishableKey, STATELESS_CLIENT_OPTIONS).auth;
 
   return async (accessToken) => {
     const { data, error } = await authClient.getUser(accessToken);

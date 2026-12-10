@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../../app.js";
 import { loadConfig } from "../../core/config/load-config.js";
 import { createLogger } from "../../core/logger/create-logger.js";
-import { createAuthServerUserLookup } from "../../modules/auth/create-auth-server-user-lookup.js";
-import { createAccessTokenVerifier } from "../../modules/auth/verify-access-token.js";
+import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-supabase-access-token-verifier.js";
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {
+  buildUniformTestEmbedding,
   createTwoTenantFixture,
   readIsolationEnvironment,
   type TwoTenantFixture,
@@ -33,10 +33,6 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
 
   function buildRealApp() {
     if (!isolationEnvironment) throw new Error("isolation environment missing");
-    const supabaseConnection = {
-      supabaseUrl: isolationEnvironment.supabaseUrl,
-      supabasePublishableKey: isolationEnvironment.supabasePublishableKey,
-    };
     return buildApp({
       config: loadConfig({
         ...TEST_ENVIRONMENT,
@@ -44,10 +40,7 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
         SUPABASE_PUBLISHABLE_KEY: isolationEnvironment.supabasePublishableKey,
       }),
       logger: createLogger("silent"),
-      verifyAccessToken: createAccessTokenVerifier({
-        supabaseUrl: isolationEnvironment.supabaseUrl,
-        fetchUserIdFromAuthServer: createAuthServerUserLookup(supabaseConnection),
-      }),
+      verifyAccessToken: createSupabaseAccessTokenVerifier(isolationEnvironment),
     });
   }
 
@@ -79,7 +72,7 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
 
   it("never returns user A's passages in user B's search", async () => {
     const { data, error } = await fixture.tenantB.db.rpc("search_chunks_hybrid", {
-      query_embedding: JSON.stringify(Array.from({ length: 384 }, () => 0.01)),
+      query_embedding: buildUniformTestEmbedding(),
       query_text: fixture.tenantA.secretPhrase,
       match_count: 20,
     });

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-
-const CLIENT_OPTIONS = {
-  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-} as const;
+import { STATELESS_CLIENT_OPTIONS as CLIENT_OPTIONS } from "../../core/supabase/stateless-client-options.js";
 
 const EMBEDDING_DIMENSIONS = 384;
+
+/** A valid embedding in pgvector text form; identical vectors make every passage a candidate. */
+export function buildUniformTestEmbedding(): string {
+  return JSON.stringify(Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.01));
+}
 
 interface IsolationEnvironment {
   supabaseUrl: string;
@@ -82,7 +84,7 @@ async function seedSearchableDocument(admin: SupabaseClient, userId: string, sec
         content: secretPhrase,
         page_start: 1,
         page_end: 1,
-        embedding: JSON.stringify(Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.01)),
+        embedding: buildUniformTestEmbedding(),
       }),
     () => admin.storage.from("documents").upload(storagePath, secretPhrase, { contentType: "text/plain" }),
   ];

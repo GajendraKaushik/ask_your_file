@@ -1,20 +1,15 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./core/config/load-config.js";
 import { createLogger } from "./core/logger/create-logger.js";
-import { createAuthServerUserLookup } from "./modules/auth/create-auth-server-user-lookup.js";
-import { createAccessTokenVerifier } from "./modules/auth/verify-access-token.js";
+import { createSupabaseAccessTokenVerifier } from "./modules/auth/create-supabase-access-token-verifier.js";
 
 const SHUTDOWN_GRACE_PERIOD_MS = 10_000;
 
 const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
-const supabaseConnection = {
+const verifyAccessToken = createSupabaseAccessTokenVerifier({
   supabaseUrl: config.SUPABASE_URL,
   supabasePublishableKey: config.SUPABASE_PUBLISHABLE_KEY,
-};
-const verifyAccessToken = createAccessTokenVerifier({
-  supabaseUrl: config.SUPABASE_URL,
-  fetchUserIdFromAuthServer: createAuthServerUserLookup(supabaseConnection),
 });
 const app = buildApp({ config, logger, verifyAccessToken });
 
