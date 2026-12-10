@@ -13,6 +13,12 @@ describe("toSafeRedirectPath", () => {
     "/\t/evil.example.com",
     "/\n/evil.example.com",
     "/\r\\evil.example.com",
+    "/../..//evil.example.com",
+    "/a/..//evil.example.com",
+    "/.//evil.example.com",
+    "/%2e%2e//evil.example.com",
+    "/./\\/evil",
+    "/x/../\\evil.example.com",
     "chat",
     "",
   ])(
@@ -21,6 +27,10 @@ describe("toSafeRedirectPath", () => {
       expect(toSafeRedirectPath(candidate, "/fallback")).toBe("/fallback");
     },
   );
+
+  it("normalises dot segments in a same-site path", () => {
+    expect(toSafeRedirectPath("/a/../chat?x=1#h", "/fallback")).toBe("/chat?x=1#h");
+  });
 
   it("uses the fallback when there is no candidate", () => {
     expect(toSafeRedirectPath(null, "/fallback")).toBe("/fallback");
