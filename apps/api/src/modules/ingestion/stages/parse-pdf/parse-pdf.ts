@@ -2,7 +2,7 @@ import { IngestionError } from "../../ingestion-error.js";
 import type { ParsedDocument } from "../../parsed-document.js";
 import { buildParsedBlocks } from "./build-parsed-blocks.js";
 import { extractPdfPageText } from "./extract-pdf-page-text.js";
-import { createHeadingLevelLookup, findBodyFontSize } from "./find-heading-levels.js";
+import { createHeadingLevelLookup } from "./create-heading-level-lookup.js";
 import { groupTextItemsIntoLines } from "./group-text-items-into-lines.js";
 import type { PdfPageLines } from "./pdf-text-types.js";
 import { removeRepeatedHeadersAndFooters } from "./remove-repeated-headers-and-footers.js";
@@ -48,7 +48,7 @@ export async function parsePdf(pdfBytes: Uint8Array): Promise<ParsedDocument> {
   }
 
   const allLines = contentPages.flatMap((page) => page.lines);
-  const headingLevelOf = createHeadingLevelLookup(allLines, findBodyFontSize(allLines));
+  const headingLevelOf = createHeadingLevelLookup(allLines);
   const blocks = buildParsedBlocks(contentPages, headingLevelOf);
   if (blocks.length === 0) {
     throw new IngestionError(

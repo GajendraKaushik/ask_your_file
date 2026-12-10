@@ -1,24 +1,10 @@
+import { findBodyFontSize, roundFontSizeToHalfPoint } from "./find-body-font-size.js";
 import type { TextLine } from "./pdf-text-types.js";
 
 /** A line is a heading candidate when its text is at least this much larger than body text. */
 const MIN_HEADING_SIZE_RATIO = 1.15;
 const MAX_HEADING_CHARACTERS = 120;
 const MAX_HEADING_LEVELS = 3;
-
-/** The font size used for the most characters in the document. */
-export function findBodyFontSize(lines: TextLine[]): number {
-  const charactersBySize = new Map<number, number>();
-  for (const line of lines) {
-    const size = Math.round(line.fontSize * 2) / 2;
-    charactersBySize.set(size, (charactersBySize.get(size) ?? 0) + line.text.length);
-  }
-  let bodySize = 0;
-  let mostCharacters = -1;
-  for (const [size, characters] of charactersBySize) {
-    if (characters > mostCharacters) [bodySize, mostCharacters] = [size, characters];
-  }
-  return bodySize;
-}
 
 function isHeadingShaped(line: TextLine, bodyFontSize: number): boolean {
   return (
@@ -33,21 +19,19 @@ function isHeadingShaped(line: TextLine, bodyFontSize: number): boolean {
  * Maps each heading-sized font size to a level: the largest size is level 1. Returns a lookup
  * that gives a line's heading level, or null for body text.
  */
-export function createHeadingLevelLookup(
-  lines: TextLine[],
-  bodyFontSize: number,
-): (line: TextLine) => number | null {
+export function createHeadingLevelLookup(lines: TextLine[]): (line: TextLine) => number | null {
+  const bodyFontSize = findBodyFontSize(lines);
   const headingSizes = [
     ...new Set(
       lines
         .filter((line) => isHeadingShaped(line, bodyFontSize))
-        .map((line) => Math.round(line.fontSize * 2) / 2),
+        .map((line) => roundFontSizeToHalfPoint(line.fontSize)),
     ),
   ].sort((larger, smaller) => smaller - larger);
 
   return (line) => {
     if (!isHeadingShaped(line, bodyFontSize)) return null;
-    const rank = headingSizes.indexOf(Math.round(line.fontSize * 2) / 2);
+    const rank = headingSizes.indexOf(roundFontSizeToHalfPoint(line.fontSize));
     return rank === -1 ? null : Math.min(rank + 1, MAX_HEADING_LEVELS);
   };
 }
