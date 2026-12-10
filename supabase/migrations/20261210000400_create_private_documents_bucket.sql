@@ -6,7 +6,7 @@ values (
   'documents',
   'documents',
   false,
-  20971520,
+  20971520, -- 20 MiB, must equal MAX_UPLOAD_BYTES in packages/shared/src/limits.ts
   array[
     'application/pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
