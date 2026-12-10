@@ -10,7 +10,7 @@ Short records of design choices: what we chose, why, and what we gave up.
 
 **Why:** `no-warning-comments` can only ban marker words; it can't allow `TODO(CWYD-123)` while rejecting a bare marker, and it doesn't scan SQL migrations.
 
-**Trade-off:** one small script to maintain. Comment boundaries are found with a line-based heuristic: single-line string literals are skipped, but a regex literal containing `//` or `/*` could be misread. It errs towards flagging, never towards missing.
+**Trade-off:** one small script to maintain. Comment boundaries are found with a line-based heuristic: single-line string literals are skipped. Known gaps: a regex literal containing `//` or `/*` can be misread as a comment, and two apostrophes inside one comment hide the text between them. Review catches what the script misses.
 
 ---
 
