@@ -4,17 +4,25 @@ import { buildParsedBlocks } from "./build-parsed-blocks.js";
 import { extractPdfPageText } from "./extract-pdf-page-text.js";
 import { createHeadingLevelLookup, findBodyFontSize } from "./find-heading-levels.js";
 import { groupTextItemsIntoLines } from "./group-text-items-into-lines.js";
-import type { PdfPageText } from "./pdf-text-types.js";
+import type { PdfPageLines } from "./pdf-text-types.js";
 import { removeRepeatedHeadersAndFooters } from "./remove-repeated-headers-and-footers.js";
 import { splitTextColumns } from "./split-text-columns.js";
 
-/** A page with fewer characters than this is treated as an image (scanned) page. */
+/** A page with fewer content characters than this has no real text of its own. */
 const MIN_TEXT_CHARACTERS_PER_PAGE = 20;
 /** More than this share of scanned pages means the document can't be read without OCR. */
 const MAX_SCANNED_PAGE_SHARE = 0.5;
 
-function countCharacters(page: PdfPageText): number {
-  return page.items.reduce((total, item) => total + item.text.trim().length, 0);
+function countContentCharacters(page: PdfPageLines): number {
+  return page.lines.reduce((total, line) => total + line.text.trim().length, 0);
+}
+
+/**
+ * A scanned page is a picture with little or no text once running headers and stamps are gone.
+ * A page with neither text nor a picture is simply blank and doesn't count.
+ */
+function isScannedPage(page: PdfPageLines): boolean {
+  return page.paintsImages && countContentCharacters(page) < MIN_TEXT_CHARACTERS_PER_PAGE;
 }
 
 /**
@@ -23,26 +31,31 @@ function countCharacters(page: PdfPageText): number {
  */
 export async function parsePdf(pdfBytes: Uint8Array): Promise<ParsedDocument> {
   const pages = await extractPdfPageText(pdfBytes);
-  const scannedPageNumbers = pages
-    .filter((page) => countCharacters(page) < MIN_TEXT_CHARACTERS_PER_PAGE)
-    .map((page) => page.pageNumber);
-  if (pages.length === 0 || scannedPageNumbers.length / pages.length > MAX_SCANNED_PAGE_SHARE) {
-    throw new IngestionError("PDF_NO_TEXT_LAYER", true);
-  }
-
   const pagesWithLines = pages.map((page) =>
     splitTextColumns({
       pageNumber: page.pageNumber,
       width: page.width,
       height: page.height,
       lines: groupTextItemsIntoLines(page),
+      paintsImages: page.paintsImages,
     }),
   );
   const contentPages = removeRepeatedHeadersAndFooters(pagesWithLines);
+
+  const scannedPageNumbers = contentPages.filter(isScannedPage).map((page) => page.pageNumber);
+  if (scannedPageNumbers.length / pages.length > MAX_SCANNED_PAGE_SHARE) {
+    throw new IngestionError("PDF_NO_TEXT_LAYER", true);
+  }
+
   const allLines = contentPages.flatMap((page) => page.lines);
   const headingLevelOf = createHeadingLevelLookup(allLines, findBodyFontSize(allLines));
   const blocks = buildParsedBlocks(contentPages, headingLevelOf);
-  if (blocks.length === 0) throw new IngestionError("DOCUMENT_HAS_NO_TEXT", true);
+  if (blocks.length === 0) {
+    throw new IngestionError(
+      scannedPageNumbers.length > 0 ? "PDF_NO_TEXT_LAYER" : "DOCUMENT_HAS_NO_TEXT",
+      true,
+    );
+  }
 
   return { pageCount: pages.length, blocks, scannedPageNumbers };
 }

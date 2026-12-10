@@ -13,11 +13,15 @@ export interface TestTextRun {
 export interface TestPage {
   runs: TestTextRun[];
   rotation?: 0 | 90 | 180 | 270;
+  /** Covers the page with a picture, the way a scanner does. */
+  hasScannedImage?: boolean;
 }
 
 const LETTER_WIDTH = 612;
 const LETTER_HEIGHT = 792;
 const DEFAULT_FONT_SIZE = 11;
+const ONE_PIXEL_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 /**
  * Builds a real PDF in memory so parser tests run against pdf.js, not hand-written fakes. Objects
@@ -26,9 +30,13 @@ const DEFAULT_FONT_SIZE = 11;
 export async function createTestPdf(pages: TestPage[]): Promise<Uint8Array> {
   const document = await PDFDocument.create();
   const font = await document.embedFont(StandardFonts.Helvetica);
+  const scannedImage = await document.embedPng(ONE_PIXEL_PNG_BASE64);
   for (const testPage of pages) {
     const page = document.addPage([LETTER_WIDTH, LETTER_HEIGHT]);
     if (testPage.rotation) page.setRotation(degrees(testPage.rotation));
+    if (testPage.hasScannedImage) {
+      page.drawImage(scannedImage, { x: 0, y: 0, width: LETTER_WIDTH, height: LETTER_HEIGHT });
+    }
     for (const run of testPage.runs) {
       page.drawText(run.text, {
         x: run.x,

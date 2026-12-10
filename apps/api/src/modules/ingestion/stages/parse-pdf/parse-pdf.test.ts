@@ -89,21 +89,46 @@ describe("parsePdf", () => {
 
   it("rejects a mostly scanned PDF as having no text layer", async () => {
     const pdf = await createTestPdf([
-      { runs: [] },
-      { runs: [] },
+      { runs: [], hasScannedImage: true },
+      { runs: [], hasScannedImage: true },
       { runs: [{ text: "Only one page has selectable text here.", x: 72, top: 100 }] },
     ]);
     await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_NO_TEXT_LAYER", isPermanent: true });
   });
 
+  it("recognises scanned pages that carry a repeated text stamp", async () => {
+    const stampedScan = (pageNumber: number) => ({
+      hasScannedImage: true,
+      runs: [{ text: `Scanned by OfficeScan Pro - page ${pageNumber}`, x: 72, top: 770, size: 8 }],
+    });
+    const pdf = await createTestPdf([stampedScan(1), stampedScan(2), stampedScan(3)]);
+    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_NO_TEXT_LAYER" });
+  });
+
   it("keeps the text pages of a partly scanned PDF and reports the scanned ones", async () => {
     const pdf = await createTestPdf([
       { runs: [{ text: "Readable text page number one with content.", x: 72, top: 100 }] },
-      { runs: [] },
+      { runs: [], hasScannedImage: true },
     ]);
     const parsed = await parsePdf(pdf);
     expect(parsed.scannedPageNumbers).toEqual([2]);
     expect(parsed.blocks).toHaveLength(1);
+  });
+
+  it("skips blank pages without treating them as scanned", async () => {
+    const pdf = await createTestPdf([
+      { runs: [{ text: "The only page with any text on it at all.", x: 72, top: 100 }] },
+      { runs: [] },
+      { runs: [] },
+    ]);
+    const parsed = await parsePdf(pdf);
+    expect(parsed.scannedPageNumbers).toEqual([]);
+    expect(parsed.blocks.map((block) => block.text)).toEqual(["The only page with any text on it at all."]);
+  });
+
+  it("rejects a PDF whose pages are all blank as having no text", async () => {
+    const pdf = await createTestPdf([{ runs: [] }, { runs: [] }]);
+    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "DOCUMENT_HAS_NO_TEXT" });
   });
 
   it("rejects bytes that are not a readable PDF", async () => {

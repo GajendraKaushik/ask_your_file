@@ -13,6 +13,8 @@ export interface PdfPageText {
   width: number;
   height: number;
   items: PositionedTextItem[];
+  /** True when the page draws a picture: with little text, that is what a scanned page looks like. */
+  paintsImages: boolean;
 }
 
 /** Text items on one line separated by a wide gap: a table cell or a column of text. */
@@ -38,4 +40,5 @@ export interface PdfPageLines {
   width: number;
   height: number;
   lines: TextLine[];
+  paintsImages: boolean;
 }

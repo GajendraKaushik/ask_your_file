@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { MAX_PDF_PAGES } from "@cwyd/shared";
-import { getDocument, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { getDocument, OPS, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api.js";
 import { IngestionError } from "../../ingestion-error.js";
 import type { PdfPageText, PositionedTextItem } from "./pdf-text-types.js";
@@ -10,6 +10,14 @@ import type { PdfPageText, PositionedTextItem } from "./pdf-text-types.js";
 const PDFJS_CMAP_DIRECTORY = `${path.dirname(
   createRequire(import.meta.url).resolve("pdfjs-dist/package.json"),
 )}/cmaps/`;
+
+const IMAGE_PAINTING_OPERATORS = new Set<number>([
+  OPS.paintImageXObject,
+  OPS.paintInlineImageXObject,
+  OPS.paintImageMaskXObject,
+  OPS.paintImageXObjectRepeat,
+  OPS.paintImageMaskXObjectRepeat,
+]);
 
 interface PdfViewport {
   width: number;
@@ -90,7 +98,9 @@ export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageT
         .filter(isTextItem)
         .filter((item) => item.str.trim().length > 0)
         .map((item) => toPositionedTextItem(item, viewport));
-      pages.push({ pageNumber, width: viewport.width, height: viewport.height, items });
+      const operators = await page.getOperatorList();
+      const paintsImages = operators.fnArray.some((operator) => IMAGE_PAINTING_OPERATORS.has(operator));
+      pages.push({ pageNumber, width: viewport.width, height: viewport.height, items, paintsImages });
       page.cleanup();
     }
     return pages;
