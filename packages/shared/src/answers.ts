@@ -25,8 +25,8 @@ const sourceReferenceSchema = z.object({
 });
 
 export const verifiedClaimSchema = sourceReferenceSchema.extend({
-  text: z.string(),
-  quote: z.string(),
+  text: z.string().trim().min(1),
+  quote: z.string().trim().min(1),
   highlightBoxes: z.array(highlightBoxSchema),
 });
 
@@ -48,14 +48,33 @@ export const retrievalTraceSchema = z.object({
 
 export type RetrievalTrace = z.infer<typeof retrievalTraceSchema>;
 
-export const answerResultSchema = z.object({
-  state: z.enum(ANSWER_STATES),
-  summary: z.string(),
-  claims: z.array(verifiedClaimSchema),
-  missingAspects: z.string().nullable(),
-  closestPassages: z.array(passagePreviewSchema),
+const answerBaseSchema = z.object({
+  summary: z.string().trim().min(1),
   trace: retrievalTraceSchema,
 });
+
+const claimListSchema = z.array(verifiedClaimSchema);
+
+export const answerResultSchema = z.discriminatedUnion("state", [
+  answerBaseSchema.extend({
+    state: z.literal("answered"),
+    claims: claimListSchema.min(1),
+  }),
+  answerBaseSchema.extend({
+    state: z.literal("partial"),
+    claims: claimListSchema.min(1),
+    missingAspects: z.string().trim().min(1),
+  }),
+  answerBaseSchema.extend({
+    state: z.literal("conflicting"),
+    claims: claimListSchema.min(2),
+  }),
+  answerBaseSchema.extend({
+    state: z.literal("not_found"),
+    claims: claimListSchema.max(0),
+    closestPassages: z.array(passagePreviewSchema),
+  }),
+]);
 
 export type AnswerResult = z.infer<typeof answerResultSchema>;
 
