@@ -1,0 +1,17 @@
+{
+  "threshold": 0,
+  "minLines": 6,
+  "minTokens": 50,
+  "reporters": ["console"],
+  "format": ["typescript", "tsx", "javascript"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/coverage/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/__fixtures__/**"
+  ],
+  "absolute": true
+}

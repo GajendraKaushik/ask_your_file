@@ -78,7 +78,7 @@ RAG/
 - File and folder names say what they contain and match their main export; no `utils`/`helpers`/`misc`/`common`, `*-old`, `*-copy` or numbered files. `eslint-plugin-check-file` enforces casing.
 - No dead code: no unused exports, files, params or branches. knip and ESLint enforce this.
 - No duplicate code: anything repeated twice is extracted. jscpd enforces this.
-- Comments explain why, never what. No commented-out code, debug output, untracked TODOs or AI artefacts. ESLint `no-console`, `no-debugger` and `no-warning-comments` enforce part of this; review covers the rest.
+- Comments explain why, never what. No commented-out code, debug output, untracked TODOs or AI artefacts. ESLint `no-console`/`no-debugger` and `scripts/check-comment-hygiene.mjs` enforce part of this; review covers the rest.
 - Reuse comes from small pure functions and shared contracts, not copy-paste.
 - Clarity beats cleverness. Code is cheap to write and expensive to understand.
 
@@ -121,7 +121,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-001: Repository scaffold and quality gates
 `feature/CWYD-001_repo_scaffold` · P0 · 1.5h · deps: none
 
-**Scope:** npm workspaces; `.gitignore` (including local-only review files); TypeScript `strict` with `noUncheckedIndexedAccess`; ESLint (typescript-eslint strict, `unused-imports`, `import/no-cycle`, `check-file` naming, `no-console`, `no-debugger`, `no-warning-comments` requiring a task ID); Prettier; knip; jscpd; Vitest; Husky + lint-staged + commitlint; GitHub Actions CI (verify, gitleaks, duplicate-commit-subject check); `.env.example` files; `.gitignore`; root `npm run verify`.
+**Scope:** npm workspaces; `.gitignore` (including local-only review files); TypeScript `strict` with `noUncheckedIndexedAccess`; ESLint (typescript-eslint strict, `unused-imports`, `import/no-cycle`, `check-file` naming, `no-console`, `no-debugger`); a comment-hygiene script (TODOs need a task ID, no AI artefacts); Prettier; knip; jscpd; Vitest; Husky + lint-staged + commitlint; GitHub Actions CI (verify, gitleaks, duplicate-commit-subject check); `.env.example` files; `.gitignore`; root `npm run verify`.
 
 **AC**
 - `npm install && npm run verify` passes on a clean clone.
@@ -135,7 +135,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 - `CWYD-001 build(tooling): enforce strict typescript, eslint and prettier`
 - `CWYD-001 build(tooling): add knip dead-code detection to verify script`
 - `CWYD-001 build(tooling): add jscpd duplicate-code detection to verify script`
-- `CWYD-001 build(tooling): enforce file naming and comment hygiene with eslint`
+- `CWYD-001 build(tooling): enforce file naming and comment hygiene checks`
 - `CWYD-001 build(git): enforce commit message format with commitlint and husky`
 - `CWYD-001 ci(github): run verify, gitleaks and duplicate-subject check on push`
 

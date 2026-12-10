@@ -1,0 +1,53 @@
+{
+  "name": "cwyd",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
+    "comments": "node scripts/check-comment-hygiene.mjs",
+    "knip": "knip",
+    "duplicates": "jscpd apps packages scripts",
+    "test": "vitest run --passWithNoTests",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run comments && npm run knip && npm run duplicates && npm run test",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.1.0",
+    "@eslint/js": "^9.36.0",
+    "eslint": "^9.36.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-import-resolver-typescript": "^4.4.0",
+    "eslint-plugin-check-file": "^3.3.0",
+    "eslint-plugin-import-x": "^4.16.0",
+    "eslint-plugin-unused-imports": "^4.2.0",
+    "globals": "^16.4.0",
+    "husky": "^9.1.0",
+    "jscpd": "^4.0.5",
+    "knip": "^5.64.0",
+    "lint-staged": "^16.2.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.44.0",
+    "vitest": "^3.2.0"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mjs}": [
+      "eslint --max-warnings 0",
+      "prettier --check"
+    ],
+    "*.{json,css,yml,yaml}": [
+      "prettier --check"
+    ]
+  }
+}
