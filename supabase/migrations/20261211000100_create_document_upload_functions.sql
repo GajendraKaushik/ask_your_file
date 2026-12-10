@@ -53,9 +53,11 @@ begin
     raise exception using errcode = 'P0001', message = 'DUPLICATE_DOCUMENT';
   end if;
 
+  -- Every version row counts until its file is deleted (the row is removed with it), so
+  -- cancelled or superseded uploads can't be used to store more than the cap.
   if (
     select coalesce(sum(v.byte_size), 0) from public.document_versions v
-    where v.user_id = v_user_id and v.status in ('queued', 'processing', 'ready')
+    where v.user_id = v_user_id
   ) + p_byte_size > v_limits.max_storage_bytes then
     raise exception using errcode = 'P0001', message = 'STORAGE_LIMIT_REACHED';
   end if;
@@ -115,7 +117,9 @@ as $$
   select exists (select 1 from released);
 $$;
 
--- Removes a registration whose file never arrived; drops the document too if it has no versions.
+-- Rolls back a registration whose file write failed. If a file did land at the path (e.g. the
+-- write timed out after succeeding), the version is kept as cancelled so its bytes still count
+-- and its version number is never reused; the worker deletes both later.
 create or replace function public.cancel_document_upload(p_version_id uuid)
 returns void
 language plpgsql
@@ -125,6 +129,19 @@ as $$
 declare
   v_document_id uuid;
 begin
+  if exists (
+    select 1
+    from public.document_versions v
+    join storage.objects o on o.bucket_id = 'documents' and o.name = v.storage_path
+    where v.id = p_version_id and v.user_id = auth.uid()
+  ) then
+    update public.document_versions v set status = 'cancelled'
+    where v.id = p_version_id and v.user_id = auth.uid();
+    update public.ingestion_jobs j set status = 'cancelled'
+    where j.version_id = p_version_id and j.user_id = auth.uid();
+    return;
+  end if;
+
   delete from public.document_versions v
   using public.ingestion_jobs j
   where v.id = p_version_id
