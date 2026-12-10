@@ -27,11 +27,15 @@ describe("createLogger", () => {
       "handled",
     );
 
+    logger.info({ question: "top-level question", chunk: { meta: { text: "nested text" } } }, "x");
+
     const logLine = lines.join("");
     expect(logLine).toContain("doc-123");
     expect(logLine).not.toContain("secret-token");
     expect(logLine).not.toContain("sb=secret");
     expect(logLine).not.toContain("what is my salary?");
     expect(logLine).not.toContain("confidential paragraph");
+    expect(logLine).not.toContain("top-level question");
+    expect(logLine).not.toContain("nested text");
   });
 });
