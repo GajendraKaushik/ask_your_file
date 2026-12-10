@@ -35,8 +35,8 @@ export function SignUpForm() {
         },
       }),
     );
+    humanCheck.requestNewChallenge();
     if (isCreated) setIsAwaitingConfirmation(true);
-    else humanCheck.requestNewChallenge();
   }
 
   if (isAwaitingConfirmation) {
@@ -46,7 +46,8 @@ export function SignUpForm() {
           Check your inbox. If <strong>{email}</strong> is new to us, we&apos;ve sent a link to
           confirm it. The link signs you in.
         </Alert>
-        <ResendConfirmationButton email={email} />
+        <HumanCheckField humanCheck={humanCheck} />
+        <ResendConfirmationButton email={email} humanCheck={humanCheck} />
       </div>
     );
   }

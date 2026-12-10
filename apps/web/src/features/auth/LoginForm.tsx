@@ -45,7 +45,9 @@ export function LoginForm() {
     <form onSubmit={signIn} className="flex flex-col gap-4" noValidate>
       {linkError && !errorMessage && <Alert tone="error">{linkError}</Alert>}
       {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
-      {errorCode === "email_not_confirmed" && <ResendConfirmationButton email={email} />}
+      {errorCode === "email_not_confirmed" && (
+        <ResendConfirmationButton email={email} humanCheck={humanCheck} />
+      )}
       <TextField
         label="Email"
         type="email"
