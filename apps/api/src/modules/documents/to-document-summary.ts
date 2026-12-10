@@ -1,6 +1,6 @@
 import {
   documentVersionSchema,
-  ERROR_CODES,
+  isErrorCode,
   type DocumentSummary,
   type DocumentVersion,
 } from "@cwyd/shared";
@@ -9,9 +9,7 @@ import type { DocumentRow, VersionRow } from "./documents.repository.js";
 /** Failure codes are stored as text; anything unexpected is shown as a generic failure. */
 function toKnownFailureCode(failureCode: string | null): DocumentVersion["failureCode"] {
   if (failureCode === null) return null;
-  return (ERROR_CODES as readonly string[]).includes(failureCode)
-    ? (failureCode as DocumentVersion["failureCode"])
-    : "INGESTION_FAILED";
+  return isErrorCode(failureCode) ? failureCode : "INGESTION_FAILED";
 }
 
 function toDocumentVersion(row: VersionRow): DocumentVersion {

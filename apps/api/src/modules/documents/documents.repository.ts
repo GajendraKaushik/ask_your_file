@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorCode, type SupportedMimeType } from "@cwyd/shared";
+import { isErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
 
@@ -45,10 +45,6 @@ export interface DocumentRow {
 const DOCUMENT_WITH_VERSIONS_COLUMNS =
   "id, title, created_at, document_versions (id, version_number, status, failure_code, " +
   "progress_percent, mime_type, page_count, trust_report, change_summary, is_active, created_at)";
-
-function isErrorCode(value: string): value is ErrorCode {
-  return (ERROR_CODES as readonly string[]).includes(value);
-}
 
 /** Database functions raise business rules as SQLSTATE P0001 with an API error code as message. */
 function toAppErrorFromDatabase(error: PostgrestError): AppError {
