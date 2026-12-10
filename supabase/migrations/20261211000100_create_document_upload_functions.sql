@@ -47,6 +47,7 @@ declare
   v_version_id uuid := gen_random_uuid();
   v_version_number integer;
   v_storage_path text;
+  v_existing_document_id uuid;
 begin
   if v_user_id is null then
     raise exception using errcode = 'P0001', message = 'UNAUTHENTICATED';
@@ -63,13 +64,17 @@ begin
   -- One upload registration at a time per user, so caps can't be exceeded by parallel requests.
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
 
-  if exists (
-    select 1 from public.document_versions v
-    where v.user_id = v_user_id
-      and v.sha256 = p_sha256
-      and v.status in ('queued', 'processing', 'ready')
-  ) then
-    raise exception using errcode = 'P0001', message = 'DUPLICATE_DOCUMENT';
+  select v.document_id into v_existing_document_id
+  from public.document_versions v
+  where v.user_id = v_user_id
+    and v.sha256 = p_sha256
+    and v.status in ('queued', 'processing', 'ready')
+  limit 1;
+  if v_existing_document_id is not null then
+    raise exception using
+      errcode = 'P0001',
+      message = 'DUPLICATE_DOCUMENT',
+      detail = v_existing_document_id::text;
   end if;
 
   -- Every version row counts until its file is deleted (the row is removed with it), so

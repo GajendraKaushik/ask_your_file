@@ -31,6 +31,8 @@ const HTTP_STATUS_BY_ERROR_CODE: Record<ErrorCode, number> = {
 interface AppErrorOptions {
   /** Detail for logs only; never sent to the client. */
   internalDetail?: string;
+  /** Id of the document an upload duplicates; safe to send because it is the caller's own. */
+  existingDocumentId?: string;
   cause?: unknown;
 }
 
@@ -38,6 +40,7 @@ export class AppError extends Error {
   readonly httpStatus: number;
   readonly userMessage: string;
   readonly internalDetail: string | undefined;
+  readonly existingDocumentId: string | undefined;
 
   constructor(
     readonly code: ErrorCode,
@@ -48,5 +51,6 @@ export class AppError extends Error {
     this.httpStatus = HTTP_STATUS_BY_ERROR_CODE[code];
     this.userMessage = ERROR_MESSAGES[code];
     this.internalDetail = options.internalDetail;
+    this.existingDocumentId = options.existingDocumentId;
   }
 }

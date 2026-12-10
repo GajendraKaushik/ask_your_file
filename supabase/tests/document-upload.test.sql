@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(17);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'uploader-a@example.test'),
@@ -27,6 +27,24 @@ select throws_ok(
   'P0001',
   'DUPLICATE_DOCUMENT',
   'the same file can''t be uploaded twice'
+);
+
+create function pg_temp.find_duplicate_error_detail() returns text language plpgsql as $$
+declare
+  v_detail text;
+begin
+  perform public.register_document_upload(
+    'Copy.pdf', repeat('a', 64), 'application/pdf', 1000, 'pdf', null);
+  return null;
+exception when others then
+  get stacked diagnostics v_detail = pg_exception_detail;
+  return v_detail;
+end $$;
+
+select is(
+  pg_temp.find_duplicate_error_detail(),
+  (select document_id::text from first_upload),
+  'a duplicate names the document that already holds the file'
 );
 
 select throws_ok(

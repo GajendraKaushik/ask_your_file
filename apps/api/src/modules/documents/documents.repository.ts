@@ -53,7 +53,9 @@ function isErrorCode(value: string): value is ErrorCode {
 /** Database functions raise business rules as SQLSTATE P0001 with an API error code as message. */
 function toAppErrorFromDatabase(error: PostgrestError): AppError {
   if (error.code === BUSINESS_RULE_SQLSTATE && isErrorCode(error.message)) {
-    return new AppError(error.message);
+    const existingDocumentId =
+      error.message === "DUPLICATE_DOCUMENT" && error.details ? error.details : undefined;
+    return new AppError(error.message, { existingDocumentId });
   }
   return new AppError("INTERNAL_ERROR", { internalDetail: `${error.code}: ${error.message}` });
 }

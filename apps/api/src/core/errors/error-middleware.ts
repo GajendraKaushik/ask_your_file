@@ -55,6 +55,7 @@ export function createErrorMiddleware(): ErrorRequestHandler {
       code: appError.code,
       message: appError.userMessage,
       requestId: request.requestId,
+      ...(appError.existingDocumentId && { existingDocumentId: appError.existingDocumentId }),
     };
     response.status(appError.httpStatus).json(body);
   };

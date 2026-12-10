@@ -70,6 +70,8 @@ export const apiErrorSchema = z.object({
   code: z.enum(ERROR_CODES),
   message: z.string(),
   requestId: z.string(),
+  /** Set with DUPLICATE_DOCUMENT so the client can link to the document already uploaded. */
+  existingDocumentId: z.uuid().optional(),
 });
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
