@@ -15,13 +15,52 @@ interface IsolationEnvironment {
   supabaseSecretKey: string;
 }
 
-/** The isolation suite runs only against a dedicated test project, never production. */
+/** The isolation suite runs only against a disposable test project, never production. */
 export function readIsolationEnvironment(): IsolationEnvironment | null {
   const supabaseUrl = process.env.TEST_SUPABASE_URL;
   const supabasePublishableKey = process.env.TEST_SUPABASE_PUBLISHABLE_KEY;
   const supabaseSecretKey = process.env.TEST_SUPABASE_SECRET_KEY;
   if (!supabaseUrl || !supabasePublishableKey || !supabaseSecretKey) return null;
   return { supabaseUrl, supabasePublishableKey, supabaseSecretKey };
+}
+
+/**
+ * Remembers every user and file the moment it is created, so `removeAll` can clean up after a
+ * partial setup failure or a setup timeout. Create it outside `beforeAll`.
+ */
+interface TestResourceRegistry {
+  admin: SupabaseClient;
+  userIds: string[];
+  storagePaths: string[];
+  removeAll: () => Promise<void>;
+}
+
+export function createTestResourceRegistry(
+  environment: IsolationEnvironment,
+): TestResourceRegistry {
+  const admin = createClient(
+    environment.supabaseUrl,
+    environment.supabaseSecretKey,
+    CLIENT_OPTIONS,
+  );
+  const registry: TestResourceRegistry = {
+    admin,
+    userIds: [],
+    storagePaths: [],
+    removeAll: async () => {
+      const failures: unknown[] = [];
+      if (registry.storagePaths.length > 0) {
+        const { error } = await admin.storage.from("documents").remove(registry.storagePaths);
+        if (error) failures.push(error);
+      }
+      for (const userId of registry.userIds) {
+        const { error } = await admin.auth.admin.deleteUser(userId);
+        if (error) failures.push(error);
+      }
+      if (failures.length > 0) throw new AggregateError(failures, "isolation cleanup failed");
+    },
+  };
+  return registry;
 }
 
 interface TestTenant {
@@ -37,25 +76,26 @@ interface TestTenant {
 export interface TwoTenantFixture {
   tenantA: TestTenant;
   tenantB: TestTenant;
-  removeTenants: () => Promise<void>;
-}
-
-async function createConfirmedUser(admin: SupabaseClient, label: string, password: string) {
-  const email = `isolation-${label}-${randomUUID()}@example.test`;
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (error || !data.user) throw new Error(`could not create test user ${label}: ${error?.message}`);
-  return { userId: data.user.id, email };
 }
 
 async function signIn(environment: IsolationEnvironment, email: string, password: string) {
-  const client = createClient(environment.supabaseUrl, environment.supabasePublishableKey, CLIENT_OPTIONS);
-  const { data, error } = await client.auth.signInWithPassword({ email, password });
-  if (error || !data.session) throw new Error(`could not sign in test user: ${error?.message}`);
-  return data.session.access_token;
+  const client = createClient(
+    environment.supabaseUrl,
+    environment.supabasePublishableKey,
+    CLIENT_OPTIONS,
+  );
+  const { data: signInResult, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !signInResult.session) throw new Error(`test sign-in failed: ${error?.message}`);
+  return signInResult.session.access_token;
 }
 
 /** Seeds one ready, searchable document (row, version, chunk, file) owned by the given user. */
-async function seedSearchableDocument(admin: SupabaseClient, userId: string, secretPhrase: string) {
+async function seedSearchableDocument(
+  registry: TestResourceRegistry,
+  userId: string,
+  secretPhrase: string,
+) {
+  const { admin } = registry;
   const documentId = randomUUID();
   const versionId = randomUUID();
   const storagePath = `${userId}/${documentId}/v1.txt`;
@@ -86,7 +126,12 @@ async function seedSearchableDocument(admin: SupabaseClient, userId: string, sec
         page_end: 1,
         embedding: buildUniformTestEmbedding(),
       }),
-    () => admin.storage.from("documents").upload(storagePath, secretPhrase, { contentType: "text/plain" }),
+    () => {
+      registry.storagePaths.push(storagePath);
+      return admin.storage
+        .from("documents")
+        .upload(storagePath, secretPhrase, { contentType: "text/plain" });
+    },
   ];
   for (const step of steps) {
     const { error } = await step();
@@ -97,14 +142,25 @@ async function seedSearchableDocument(admin: SupabaseClient, userId: string, sec
 
 async function createTenant(
   environment: IsolationEnvironment,
-  admin: SupabaseClient,
+  registry: TestResourceRegistry,
   label: string,
 ): Promise<TestTenant> {
+  const email = `isolation-${label}-${randomUUID()}@example.test`;
   const password = `Test-${randomUUID()}`;
-  const { userId, email } = await createConfirmedUser(admin, label, password);
+  const { data: created, error } = await registry.admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (error || !created.user) {
+    throw new Error(`could not create test user ${label}: ${error?.message}`);
+  }
+  const userId = created.user.id;
+  registry.userIds.push(userId);
+
   const accessToken = await signIn(environment, email, password);
   const secretPhrase = `confidential-${label}-${randomUUID()}`;
-  const { documentId, storagePath } = await seedSearchableDocument(admin, userId, secretPhrase);
+  const { documentId, storagePath } = await seedSearchableDocument(registry, userId, secretPhrase);
   const db = createClient(environment.supabaseUrl, environment.supabasePublishableKey, {
     ...CLIENT_OPTIONS,
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -112,30 +168,12 @@ async function createTenant(
   return { userId, accessToken, db, documentId, storagePath, secretPhrase };
 }
 
-/**
- * Creates two real users with one document each. `removeTenants` deletes both users (their rows
- * cascade) and their files, and is safe to call after a partial setup failure.
- */
+/** Creates two real users with one document each; everything is tracked in `registry`. */
 export async function createTwoTenantFixture(
   environment: IsolationEnvironment,
+  registry: TestResourceRegistry,
 ): Promise<TwoTenantFixture> {
-  const admin = createClient(environment.supabaseUrl, environment.supabaseSecretKey, CLIENT_OPTIONS);
-  const createdTenants: TestTenant[] = [];
-
-  const removeTenants = async () => {
-    for (const tenant of createdTenants) {
-      await admin.storage.from("documents").remove([tenant.storagePath]);
-      await admin.auth.admin.deleteUser(tenant.userId);
-    }
-  };
-
-  try {
-    createdTenants.push(await createTenant(environment, admin, "a"));
-    createdTenants.push(await createTenant(environment, admin, "b"));
-  } catch (error) {
-    await removeTenants();
-    throw error;
-  }
-  const [tenantA, tenantB] = createdTenants as [TestTenant, TestTenant];
-  return { tenantA, tenantB, removeTenants };
+  const tenantA = await createTenant(environment, registry, "a");
+  const tenantB = await createTenant(environment, registry, "b");
+  return { tenantA, tenantB };
 }

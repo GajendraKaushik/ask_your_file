@@ -7,6 +7,7 @@ import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-sup
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {
   buildUniformTestEmbedding,
+  createTestResourceRegistry,
   createTwoTenantFixture,
   readIsolationEnvironment,
   type TwoTenantFixture,
@@ -21,14 +22,15 @@ const SETUP_TIMEOUT_MS = 60_000;
  */
 describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () => {
   let fixture: TwoTenantFixture;
+  const registry = isolationEnvironment ? createTestResourceRegistry(isolationEnvironment) : null;
 
   beforeAll(async () => {
-    if (!isolationEnvironment) return;
-    fixture = await createTwoTenantFixture(isolationEnvironment);
+    if (!isolationEnvironment || !registry) return;
+    fixture = await createTwoTenantFixture(isolationEnvironment, registry);
   }, SETUP_TIMEOUT_MS);
 
   afterAll(async () => {
-    await fixture?.removeTenants();
+    await registry?.removeAll();
   }, SETUP_TIMEOUT_MS);
 
   function buildRealApp() {
