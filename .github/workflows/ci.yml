@@ -23,6 +23,16 @@ jobs:
       - run: npm run verify
       - run: node scripts/check-duplicate-commit-subjects.mjs
 
+  database-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase db start
+      - run: supabase test db
+
   secret-scan:
     runs-on: ubuntu-latest
     permissions:

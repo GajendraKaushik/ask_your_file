@@ -21,3 +21,35 @@ Short records of design choices: what we chose, why, and what we gave up.
 **Why:** the environment where the scaffold was written had no access to the npm registry.
 
 **Trade-off:** CI (`npm ci`) fails until the lockfile is committed.
+
+---
+
+## D-003 · Exact vector search scoped to the user, no HNSW index (CWYD-003)
+
+**Decision:** `search_chunks_hybrid` computes cosine distance over the caller's active chunks only (narrowed by the `user_id` index) instead of using an approximate HNSW index.
+
+**Why:** a user's collection is at most a few thousand chunks (25 documents), so an exact scan is fast. It also has perfect recall, and approximate indexes combined with a per-user filter are known to miss results.
+
+**Trade-off:** cost grows linearly with one user's chunk count. Revisit when a single user can exceed ~100k chunks.
+
+---
+
+## D-004 · Users can read but not write ingestion-owned rows (CWYD-003)
+
+**Decision:** `authenticated` has only `select` on `document_versions`, `chunks` and `usage_counters`, and no access at all to `ingestion_jobs` (worker-internal). Writes come from the worker (service role) or from `security definer` functions that use `auth.uid()`.
+
+**Why:** with plain owner RLS a user could, through the public API, insert fake chunks into their own index, mark a failed version active or reset their daily quota.
+
+The same applies to creating documents: users may only rename (`update (title)`) or delete their own documents; creation goes through the quota-checked upload function.
+
+**Trade-off:** each user-triggered write to these tables needs a small database function.
+
+---
+
+## D-005 · Users can insert their own messages, including assistant ones (CWYD-003)
+
+**Decision:** the chat API stores both the question and the verified answer with the user's own token, so `authenticated` may insert messages into its own chats. `update` on messages is revoked; redaction on document deletion runs through a `security definer` function (CWYD-020).
+
+**Why:** routes never use the service client (CLAUDE.md rule 2). A user who calls the database directly can at most forge an "assistant" message in their own chat, visible only to themselves.
+
+**Trade-off:** stored answers are trusted for display only; nothing downstream treats a stored assistant message as verified evidence.

@@ -159,7 +159,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-003: Database schema, RLS and storage policies
 `feature/CWYD-003_db_schema_rls` · P0 · 1.5h · deps: 001
 
-**Scope:** migrations in `supabase/migrations/`: tables (`documents`, `document_versions`, `chunks`, `chats`, `messages`, `ingestion_jobs`, `usage_counters`); `user_id default auth.uid()` + FK to `auth.users on delete cascade`; RLS `using` + `with check` on every table; revoke writes on `chunks`/`document_versions` from `authenticated`; private `documents` bucket + folder policy; HNSW and GIN indexes; `fts` generated column; `search_chunks_hybrid()` function (`security invoker`, `auth.uid()` filter, active versions only).
+**Scope:** migrations in `supabase/migrations/`: tables (`documents`, `document_versions`, `chunks`, `chats`, `messages`, `ingestion_jobs`, `usage_counters`); `user_id default auth.uid()` + FK to `auth.users on delete cascade`; RLS `using` + `with check` on every table; revoke writes on `chunks`/`document_versions` from `authenticated`; private `documents` bucket + folder policy; GIN full-text index (exact vector search per user, see D-003); `fts` generated column; `search_chunks_hybrid()` function (`security invoker`, `auth.uid()` filter, active versions only).
 
 **AC**
 - Supabase Security Advisor reports no table without RLS.
@@ -227,7 +227,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-007: Document upload
 `feature/CWYD-007_document_upload` · P0 · 1.5h · deps: 005
 
-**Scope:** `POST /documents` (multer memory storage, 20 MB limit); `validateUploadedFile` (magic bytes via `file-type`, allowlist PDF/DOCX/TXT/MD); `sanitizeFileName`; `computeSha256`; duplicate detection per user; quota checks (max documents, total MB); storage write to `{userId}/{documentId}/v{n}.{ext}`; job row creation; `GET /documents` (list with status); `GET /documents/:id`.
+**Scope:** `POST /documents` (multer memory storage, 20 MB limit); `validateUploadedFile` (magic bytes via `file-type`, allowlist PDF/DOCX/TXT/MD); `sanitizeFileName`; `computeSha256`; then the `register_document_upload` security-definer function (quota checks, duplicate detection per user, document + queued version + job in `awaiting_upload`, all in one transaction); storage write to `{userId}/{documentId}/v{n}.{ext}` with the user's token (the storage policy only accepts registered paths); then `mark_document_upload_complete` moves the job to `queued`; `GET /documents` (list with status); `GET /documents/:id`.
 
 **AC:** the response returns immediately with `status: queued`; the UI can poll status.
 **EC:** empty file; file over 20 MB; `.pdf` that is really an `.exe`; unsupported type; identical file uploaded twice → `DUPLICATE_DOCUMENT` with a link to the existing one; quota exceeded; filename with path traversal, emoji or 300 characters; two uploads at once; storage write fails → no orphan DB row (compensating delete).
@@ -244,7 +244,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-008: Ingestion job queue and worker
 `feature/CWYD-008_ingestion_worker` · P0 · 1h · deps: 007
 
-**Scope:** a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `markJobProgress`, `markJobFailed` (user-facing reason + internal detail), and retries with backoff (max 3) for transient errors only. `recoverStaleJobs` runs on boot (`processing` > 10 min → re-queue). The worker loop runs in-process on the free tier and can also be started standalone (`npm run worker`). The pipeline is a list of stages run by `runIngestionPipeline`.
+**Scope:** a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `markJobProgress`, `markJobFailed` (user-facing reason + internal detail), and retries with backoff (max 3) for transient errors only. `recoverStaleJobs` runs on boot (`processing` > 10 min → re-queue). Before parsing, the worker checks the downloaded file's SHA-256 and size against the version row (a user could swap the file while the version is still queued). The worker loop runs in-process on the free tier and can also be started standalone (`npm run worker`). The pipeline is a list of stages run by `runIngestionPipeline`.
 
 **AC:** a crash mid-job never leaves a document stuck in `processing` forever; permanent errors (corrupt PDF) don't retry.
 **EC:** document deleted while its job runs → the worker detects it and stops without inserting chunks; two worker instances never claim the same job.
@@ -372,7 +372,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-016: Answer pipeline (grounded, verified, streamed)
 `feature/CWYD-016_answer_pipeline` · P0 · 2.5h · deps: 014, 015
 
-**Scope:** `classifyMessageIntent` (greeting / help / off-topic / document question); `rewriteFollowUpQuestion` (last 4 turns); `buildGroundedPrompt` (spotlighting data marks, `<doc>` delimiters, canary token); `parseAnswerJson` (zod); `verifyQuoteInChunk` (normalised fuzzy match ≥ 0.9); `dropUnverifiedClaims`; `resolveAnswerState` (answered / partial / conflicting / not_found); `detectCanaryLeak`; SSE streaming (`POST /chats/:id/messages`); persistence of messages with citation chunk IDs; the trace (counts per stage).
+**Scope:** `classifyMessageIntent` (greeting / help / off-topic / document question); `rewriteFollowUpQuestion` (last 4 turns); `buildGroundedPrompt` (spotlighting data marks, `<doc>` delimiters, canary token); `parseAnswerJson` (zod); `verifyQuoteInChunk` (normalised fuzzy match ≥ 0.9); `dropUnverifiedClaims`; `resolveAnswerState` (answered / partial / conflicting / not_found); `detectCanaryLeak`; SSE streaming (`POST /chats/:id/messages`); persistence of messages with the answer snapshot and cited document IDs; the trace (counts per stage).
 
 **AC:** an answer can only show a claim whose quote exists in a retrieved chunk of the user's active documents.
 **EC:** a greeting is answered without retrieval; off-topic → polite scope message; empty or > 1000-character question; the LLM invents a quote → the claim is dropped; all claims dropped → `not_found`; conflicting sources → both shown; the canary appears in output → blocked and logged; the client disconnects mid-stream → generation is aborted (no wasted quota); a question in another language → answered if evidence exists, else `not_found`.
@@ -384,7 +384,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 - `CWYD-016 feat(chat): verify every claimed quote against its source chunk`
 - `CWYD-016 feat(chat): resolve answer state from verified claims`
 - `CWYD-016 feat(chat): stream answers over sse and abort on disconnect`
-- `CWYD-016 feat(chat): persist messages with citation chunk references`
+- `CWYD-016 feat(chat): persist messages with answer snapshot and cited documents`
 
 ---
 

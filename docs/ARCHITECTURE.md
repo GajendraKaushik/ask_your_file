@@ -183,10 +183,12 @@ erDiagram
     text storage_path
     text sha256
     text mime_type
+    bigint byte_size
     int page_count
-    text status "queued|processing|ready|failed|superseded"
+    text status "queued|processing|ready|failed|superseded|cancelled"
     text failure_code
-    bool is_active
+    int progress_percent
+    bool is_active "only when status = ready"
     jsonb trust_report
     jsonb change_summary
   }
@@ -196,6 +198,7 @@ erDiagram
     uuid document_id FK
     uuid user_id FK
     uuid parent_chunk_id "row unit to parent table"
+    int chunk_index
     text kind "text|table|table_row"
     text content
     text heading_path
@@ -209,9 +212,10 @@ erDiagram
     uuid id PK
     uuid version_id FK
     uuid user_id FK
-    text status
+    text status "awaiting_upload|queued|processing|done|failed|cancelled"
     int attempts
-    int progress_percent
+    text last_error "worker-only"
+    timestamptz run_after
     timestamptz locked_at
   }
   CHATS {
@@ -225,23 +229,23 @@ erDiagram
     uuid user_id FK
     text role
     text content
-    text answer_state
-    uuid_array cited_chunk_ids
-    jsonb trace
+    jsonb answer "AnswerResult snapshot"
+    uuid_array cited_document_ids
   }
   USAGE_COUNTERS {
     uuid user_id PK
-    date day PK
+    date usage_day PK
     int questions
     int uploads
   }
 ```
 
 Notes
-- `user_id` is **denormalised onto every table**, so each RLS policy is a single indexed equality check (fast, and impossible to get wrong through a join).
+- `user_id` is **denormalised onto every table**, so each RLS policy is a single indexed equality check. Composite foreign keys (`(document_id, user_id) → documents (id, user_id)` and so on) guarantee a child row always has the same owner as its parent.
 - A partial unique index guarantees **at most one active version per document**: `unique (document_id) where is_active`.
-- `chunks.embedding` uses an HNSW index (`vector_cosine_ops`); `chunks.fts` uses a GIN index.
-- Messages store **chunk IDs, not copied text**, so deleting a document naturally breaks the link and makes redaction simple.
+- Vector search is **exact** over the caller's active chunks (filtered by the indexed `user_id`), not an HNSW index: per-user collections are small, exact search has perfect recall, and filtered HNSW is known to lose results. See D-003. `chunks.fts` uses a GIN index.
+- Messages keep a snapshot of the answer (so old chats render without re-running anything) and the list of `cited_document_ids`. Deleting a document redacts every message whose `cited_document_ids` contains it (GIN-indexed).
+- Users can only **read** versions, chunks, jobs and usage counters. Those rows are written by the worker or by `security definer` functions, so a user cannot plant chunks, flip a version to active or reset a quota.
 
 ---
 
@@ -309,7 +313,7 @@ sequenceDiagram
       C->>L: buildGroundedPrompt → generateStructured (claims + quotes)
       C->>C: verifyQuoteInChunk per claim → dropUnverifiedClaims<br/>detectCanaryLeak → resolveAnswerState
       C-->>W: stream answer + citations + trace
-      C->>DB: persist message (cited_chunk_ids, state, trace)
+      C->>DB: persist message (answer snapshot, cited_document_ids)
     end
   end
 ```
@@ -444,7 +448,7 @@ interface LlmProvider {
 |---|---|---|---|
 | Ingestion volume | Worker in the API process | Run `worker.ts` as its own service; scale replicas (`SKIP LOCKED` already safe) | None |
 | Queue features | Postgres table | pg-boss or a Redis/BullMQ adapter behind `claimNextIngestionJob` | One module |
-| Vector size | pgvector HNSW in Supabase | Larger instance, partition `chunks` by `user_id` hash, or a dedicated vector DB | Retrieval repository only |
+| Vector size | Exact search per user (small collections) | HNSW index once a user has more than ~100k chunks; partition `chunks` by `user_id` hash; or a dedicated vector DB | One migration + retrieval repository |
 | LLM quality / limits | Free chain | Add a paid provider to the chain | One provider file + env |
 | Embedding quality | bge-small (384) | Larger model; re-embed in the background per version | Embed stage + migration |
 | API traffic | 1 Render instance | Stateless API → horizontal replicas | None |
@@ -460,5 +464,5 @@ interface LlmProvider {
 | D3 | Local embeddings + reranker | Free, no rate limits, text stays in-house | More RAM; English-centric |
 | D4 | Quote-verified claims | Users can check every claim; invented sources are blocked | More "not found" answers (by design) |
 | D5 | Postgres job queue | Free, transactional with data, no extra infrastructure | Lower throughput than Redis (fine for v1) |
-| D6 | Store chunk IDs in messages | Deletion naturally invalidates citations | One join to render old answers |
+| D6 | Store answer snapshot + cited document ids in messages | Old chats render instantly; deletion finds every citing message by document id | Redaction must run on delete (CWYD-020) |
 | D7 | No OCR in v1 | Scope and time; detect and explain instead | Scanned PDFs are unsupported |
