@@ -27,7 +27,7 @@ function toDocumentVersion(row: VersionRow): DocumentVersion {
   });
 }
 
-/** Returns null for a document whose only version was cancelled before its file arrived. */
+/** Defensive: returns null for a document without versions, which registration never creates. */
 export function toDocumentSummary(row: DocumentRow): DocumentSummary | null {
   const versionsNewestFirst = [...row.document_versions].sort(
     (left, right) => right.version_number - left.version_number,
