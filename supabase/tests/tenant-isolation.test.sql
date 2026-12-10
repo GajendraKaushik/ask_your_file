@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'owner-a@example.test'),
@@ -146,7 +146,13 @@ select is(
 
 update public.documents set title = 'renamed by B'
 where id = 'a0000000-0000-4000-8000-00000000000d';
-delete from public.documents where id = 'a0000000-0000-4000-8000-00000000000d';
+
+select throws_ok(
+  $$delete from public.documents where id = 'a0000000-0000-4000-8000-00000000000d'$$,
+  '42501',
+  null,
+  'documents can''t be deleted directly; deletion goes through the deletion flow'
+);
 
 select throws_ok(
   $$insert into public.messages (chat_id, user_id, role, content)

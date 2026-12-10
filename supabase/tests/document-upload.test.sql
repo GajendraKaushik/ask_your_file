@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'uploader-a@example.test'),
@@ -73,7 +73,8 @@ select throws_ok(
 
 select lives_ok(
   format(
-    $$insert into storage.objects (bucket_id, name) values ('documents', %L)$$,
+    $$insert into storage.objects (bucket_id, name, metadata)
+      values ('documents', %L, '{"size": 1000}')$$,
     (select storage_path from first_upload)
   ),
   'the file can be uploaded to the registered path'
@@ -148,16 +149,21 @@ select is(
   'cancelling after the file landed keeps the version so its bytes stay counted'
 );
 
--- Replacing a document over and over can't grow storage past the cap.
+-- Replacing a document over and over can't grow storage past the cap: every stored file
+-- counts at its real size, whatever its version's state, and the declared size is ignored.
 create function pg_temp.replace_until_refused(p_document_id uuid) returns text
 language plpgsql as $$
 declare
   v_attempt integer;
+  v_storage_path text;
 begin
   for v_attempt in 1..20 loop
-    perform public.register_document_upload(
-      'Again.pdf', lpad(to_hex(v_attempt), 64, 'f'), 'application/pdf', 20 * 1024 * 1024, 'pdf',
-      p_document_id);
+    select r.storage_path into v_storage_path
+    from public.register_document_upload(
+      'Again.pdf', lpad(to_hex(v_attempt), 64, 'f'), 'application/pdf', 1, 'pdf', p_document_id
+    ) as r;
+    insert into storage.objects (bucket_id, name, metadata)
+    values ('documents', v_storage_path, jsonb_build_object('size', 20 * 1024 * 1024));
   end loop;
   return 'never refused';
 exception when others then
@@ -167,7 +173,12 @@ end $$;
 select is(
   pg_temp.replace_until_refused((select document_id from first_upload)),
   'STORAGE_LIMIT_REACHED',
-  'repeated replacements are refused once stored versions reach the storage cap'
+  'repeated replacements are refused once stored files reach the storage cap'
+);
+
+create temporary table undersized_claim on commit drop as
+select * from public.register_document_upload(
+  'Liar.pdf', repeat('7', 64), 'application/pdf', 10, 'pdf', null
 );
 
 reset role;
@@ -188,6 +199,19 @@ select is(
    where user_id = 'aaaaaaaa-0000-4000-8000-000000000001' and title = 'One too many.pdf'),
   0::bigint,
   'a refused upload leaves no document behind'
+);
+
+insert into storage.objects (bucket_id, name, metadata)
+values ('documents', (select storage_path from undersized_claim), '{"size": 5000}');
+
+select throws_ok(
+  format(
+    $$select public.mark_document_upload_complete(%L)$$,
+    (select version_id from undersized_claim)
+  ),
+  'P0001',
+  'VALIDATION_FAILED',
+  'a file larger than its registered size is never released for processing'
 );
 
 -- User B ----------------------------------------------------------------------------------

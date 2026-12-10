@@ -27,6 +27,36 @@ as $$
   )
 $$;
 
+-- Bytes a user occupies: the real size of every file in their folder (whatever state its rows
+-- are in), plus a full upload allowance for each registration whose file hasn't arrived yet.
+-- Declared sizes are never trusted, and files left behind by any path still count.
+create or replace function public.measure_used_storage_bytes(p_user_id uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select
+    coalesce((
+      select sum(coalesce((o.metadata ->> 'size')::bigint, l.max_upload_bytes))
+      from storage.objects o
+      where o.bucket_id = 'documents' and o.name like p_user_id::text || '/%'
+    ), 0)
+    + coalesce((
+      select count(*) * l.max_upload_bytes
+      from public.ingestion_jobs j
+      join public.document_versions v on v.id = j.version_id
+      where j.user_id = p_user_id
+        and j.status = 'awaiting_upload'
+        and not exists (
+          select 1 from storage.objects o
+          where o.bucket_id = 'documents' and o.name = v.storage_path
+        )
+    ), 0)
+  from public.document_limits() as l
+$$;
+
 create or replace function public.register_document_upload(
   p_title text,
   p_sha256 text,
@@ -77,12 +107,8 @@ begin
       detail = v_existing_document_id::text;
   end if;
 
-  -- Every version row counts until its file is deleted (the row is removed with it), so
-  -- cancelled or superseded uploads can't be used to store more than the cap.
-  if (
-    select coalesce(sum(v.byte_size), 0) from public.document_versions v
-    where v.user_id = v_user_id
-  ) + p_byte_size > v_limits.max_storage_bytes then
+  if public.measure_used_storage_bytes(v_user_id) + v_limits.max_upload_bytes
+     > v_limits.max_storage_bytes then
     raise exception using errcode = 'P0001', message = 'STORAGE_LIMIT_REACHED';
   end if;
 
@@ -125,20 +151,42 @@ begin
 end;
 $$;
 
+-- Releases a job only when the stored file exists and its real size is the registered size.
+-- Returns false when a newer upload of the same document cancelled this one meanwhile.
 create or replace function public.mark_document_upload_complete(p_version_id uuid)
 returns boolean
-language sql
+language plpgsql
 security definer
 set search_path = public, pg_temp
 as $$
-  with released as (
-    update public.ingestion_jobs j set status = 'queued', run_after = now()
-    where j.version_id = p_version_id
-      and j.user_id = auth.uid()
-      and j.status = 'awaiting_upload'
-    returning 1
-  )
-  select exists (select 1 from released);
+declare
+  v_is_stored_as_registered boolean;
+begin
+  select exists (
+    select 1
+    from public.document_versions v
+    join storage.objects o on o.bucket_id = 'documents' and o.name = v.storage_path
+    where v.id = p_version_id
+      and v.user_id = auth.uid()
+      and (o.metadata ->> 'size')::bigint = v.byte_size
+  ) into v_is_stored_as_registered;
+
+  update public.ingestion_jobs j set status = 'queued', run_after = now()
+  where j.version_id = p_version_id
+    and j.user_id = auth.uid()
+    and j.status = 'awaiting_upload'
+    and v_is_stored_as_registered;
+  if found then return true; end if;
+
+  if not v_is_stored_as_registered and exists (
+    select 1 from public.ingestion_jobs j
+    where j.version_id = p_version_id and j.user_id = auth.uid() and j.status = 'awaiting_upload'
+  ) then
+    raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED',
+      detail = 'stored file is missing or does not match the registered size';
+  end if;
+  return false;
+end;
 $$;
 
 -- Rolls back a registration whose file write failed. If a file did land at the path (e.g. the
@@ -188,6 +236,11 @@ revoke execute on function public.mark_document_upload_complete(uuid) from publi
 revoke execute on function public.cancel_document_upload(uuid) from public, anon;
 revoke execute on function public.document_limits() from public, anon;
 revoke execute on function public.is_supported_upload_type(text, text) from public, anon;
+revoke execute on function public.measure_used_storage_bytes(uuid) from public, anon, authenticated;
+
+-- Deleting a document must also delete its files, so it goes through the deletion flow
+-- (CWYD-020) instead of a direct row delete that would leave files behind.
+revoke delete on public.documents from authenticated;
 grant execute on function public.register_document_upload(text, text, text, bigint, text, uuid)
   to authenticated;
 grant execute on function public.mark_document_upload_complete(uuid) to authenticated;
