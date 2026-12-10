@@ -57,41 +57,68 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(response.body.userId).toBe(fixture.tenantB.userId);
   });
 
-  it("hides user A's documents from user B", async () => {
-    const { data: visibleDocuments, error } = await fixture.tenantB.db
-      .from("documents")
-      .select("id")
-      .eq("id", fixture.tenantA.documentId);
-    expect(error).toBeNull();
-    expect(visibleDocuments).toEqual([]);
-  });
+  // Every "B can't" check is paired with an "owner can" check, so a feature that is broken for
+  // everyone can't make the suite pass.
 
-  it("hides user A's passages from user B", async () => {
-    const { data: visibleChunks, error } = await fixture.tenantB.db
-      .from("chunks")
-      .select("id")
-      .eq("document_id", fixture.tenantA.documentId);
-    expect(error).toBeNull();
-    expect(visibleChunks).toEqual([]);
-  });
-
-  it("never returns user A's passages in user B's search", async () => {
-    const { data: searchResults, error } = await fixture.tenantB.db.rpc("search_chunks_hybrid", {
+  async function searchAs(tenant: TwoTenantFixture["tenantA"], queryText: string) {
+    const { data: searchResults, error } = await tenant.db.rpc("search_chunks_hybrid", {
       query_embedding: buildUniformTestEmbedding(),
-      query_text: fixture.tenantA.secretPhrase,
+      query_text: queryText,
       match_count: 20,
     });
     expect(error).toBeNull();
-    const returnedContent = (searchResults ?? []).map((row: { content: string }) => row.content);
-    expect(returnedContent).not.toContain(fixture.tenantA.secretPhrase);
+    return (searchResults ?? []) as { content: string; document_id: string }[];
+  }
+
+  it("hides user A's documents from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("documents")
+      .select("id")
+      .eq("id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("documents")
+      .select("id")
+      .eq("id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.error).toBeNull();
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("hides user A's passages from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("chunks")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("chunks")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.error).toBeNull();
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("never returns user A's passages in user B's search", async () => {
+    const ownResults = await searchAs(fixture.tenantA, fixture.tenantA.secretPhrase);
+    const intruderResults = await searchAs(fixture.tenantB, fixture.tenantA.secretPhrase);
+
+    expect(ownResults.map((row) => row.content)).toContain(fixture.tenantA.secretPhrase);
+    expect(intruderResults.map((row) => row.content)).toContain(fixture.tenantB.secretPhrase);
+    expect(intruderResults.some((row) => row.document_id === fixture.tenantA.documentId)).toBe(
+      false,
+    );
   });
 
   it("refuses to let user B download user A's file", async () => {
-    const { data: downloadedFile, error } = await fixture.tenantB.db.storage
+    const ownDownload = await fixture.tenantA.db.storage
       .from("documents")
       .download(fixture.tenantA.storagePath);
-    expect(downloadedFile).toBeNull();
-    expect(error).not.toBeNull();
+    const intruderDownload = await fixture.tenantB.db.storage
+      .from("documents")
+      .download(fixture.tenantA.storagePath);
+    expect(ownDownload.error).toBeNull();
+    expect(intruderDownload.data).toBeNull();
+    expect(intruderDownload.error).not.toBeNull();
   });
 
   it("refuses to let user B delete user A's document", async () => {
