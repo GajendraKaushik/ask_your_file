@@ -23,6 +23,22 @@ export interface DocumentUpload {
   replaceDocumentId: string | undefined;
 }
 
+/** Undoes a registration; if that fails too, both errors are kept so neither cause is lost. */
+async function rollBackRegistration(
+  db: SupabaseClient,
+  versionId: string,
+  storageError: unknown,
+): Promise<void> {
+  try {
+    await cancelDocumentUpload(db, versionId);
+  } catch (rollbackError) {
+    throw new AppError("INTERNAL_ERROR", {
+      internalDetail: "file write failed and the registration could not be rolled back",
+      cause: new AggregateError([storageError, rollbackError]),
+    });
+  }
+}
+
 /**
  * Validates the bytes, registers the upload (caps, duplicates, versioning), stores the file in
  * the user's folder and only then releases it for ingestion. A failed file write is rolled back.
@@ -44,7 +60,7 @@ export async function uploadDocument(
   try {
     await storeDocumentFile(db, registration.storagePath, upload.fileBuffer, mimeType);
   } catch (storageError) {
-    await cancelDocumentUpload(db, registration.versionId);
+    await rollBackRegistration(db, registration.versionId, storageError);
     throw storageError;
   }
   const isReleased = await markDocumentUploadComplete(db, registration.versionId);

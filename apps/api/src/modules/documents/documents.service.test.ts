@@ -78,6 +78,24 @@ describe("uploadDocument", () => {
     expect(Array.from(registeredUpload?.title ?? "")).toHaveLength(255);
   });
 
+  it("keeps both causes when the file write and its rollback both fail", async () => {
+    const storageError = new AppError("INTERNAL_ERROR", { internalDetail: "storage timeout" });
+    const rollbackError = new AppError("INTERNAL_ERROR", { internalDetail: "rpc down" });
+    vi.mocked(repository.storeDocumentFile).mockRejectedValue(storageError);
+    vi.mocked(repository.cancelDocumentUpload).mockRejectedValue(rollbackError);
+
+    const failure = await uploadDocument(db, {
+      fileBuffer: PDF_BYTES,
+      fileName: "policy.pdf",
+      title: undefined,
+      replaceDocumentId: undefined,
+    }).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(AppError);
+    expect((failure as AppError).cause).toBeInstanceOf(AggregateError);
+    expect(((failure as AppError).cause as AggregateError).errors).toEqual([storageError, rollbackError]);
+  });
+
   it("never registers a file that fails validation", async () => {
     await expect(
       uploadDocument(db, {
