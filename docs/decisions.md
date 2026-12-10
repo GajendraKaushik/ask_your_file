@@ -12,3 +12,12 @@ Short records of design choices: what we chose, why, and what we gave up.
 
 **Trade-off:** one small script to maintain. Comment boundaries are found with a line-based heuristic: single-line string literals are skipped, but a regex literal containing `//` or `/*` could be misread. It errs towards flagging, never towards missing.
 
+---
+
+## D-002 · Package lockfile is generated on first install (CWYD-001)
+
+**Decision:** `package-lock.json` is created by the first `npm install` on a machine with registry access and committed as its own change.
+
+**Why:** the environment where the scaffold was written had no access to the npm registry.
+
+**Trade-off:** CI (`npm ci`) fails until the lockfile is committed.
