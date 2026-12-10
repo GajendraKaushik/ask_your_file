@@ -43,3 +43,13 @@ Short records of design choices: what we chose, why, and what we gave up.
 The same applies to creating documents: users may only rename (`update (title)`) or delete their own documents; creation goes through the quota-checked upload function.
 
 **Trade-off:** each user-triggered write to these tables needs a small database function.
+
+---
+
+## D-005 · Users can insert their own messages, including assistant ones (CWYD-003)
+
+**Decision:** the chat API stores both the question and the verified answer with the user's own token, so `authenticated` may insert messages into its own chats. `update` on messages is revoked; redaction on document deletion runs through a `security definer` function (CWYD-020).
+
+**Why:** routes never use the service client (CLAUDE.md rule 2). A user who calls the database directly can at most forge an "assistant" message in their own chat, visible only to themselves.
+
+**Trade-off:** stored answers are trusted for display only; nothing downstream treats a stored assistant message as verified evidence.

@@ -13,6 +13,10 @@ revoke insert, update, delete on public.document_versions, public.chunks, public
 revoke insert, update on public.documents from authenticated;
 grant update (title) on public.documents to authenticated;
 
+-- Assistant messages and redaction are written through the chat and deletion flows; users can
+-- add or delete their own messages but never rewrite one after the fact.
+revoke update on public.messages from authenticated;
+
 -- TRUNCATE ignores RLS, and REFERENCES / TRIGGER are never needed by clients.
 revoke truncate, references, trigger on public.documents, public.document_versions, public.chunks,
   public.ingestion_jobs, public.chats, public.messages, public.usage_counters from authenticated;
