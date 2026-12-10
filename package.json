@@ -15,7 +15,8 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
-    "verify": "npm run typecheck && npm run lint && npm run format:check"
+    "test": "vitest run --passWithNoTests",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
@@ -27,6 +28,7 @@
     "globals": "^16.4.0",
     "prettier": "^3.6.0",
     "typescript": "^5.9.0",
-    "typescript-eslint": "^8.44.0"
+    "typescript-eslint": "^8.44.0",
+    "vitest": "^3.2.0"
   }
 }
