@@ -18,11 +18,17 @@ function joinItemsIntoSegments(itemsLeftToRight: PositionedTextItem[]): LineSegm
     const current = segments.at(-1);
     const gap = previous ? item.x - (previous.x + previous.width) : Number.POSITIVE_INFINITY;
     if (!current || !previous || gap > SEGMENT_GAP * item.fontSize) {
-      segments.push({ text: item.text.trim(), x: item.x, right: item.x + item.width });
+      segments.push({
+        text: item.text.trim(),
+        x: item.x,
+        right: item.x + item.width,
+        fontSize: item.fontSize,
+      });
     } else {
       const needsSpace = gap > WORD_GAP * item.fontSize && !/\s$/.test(current.text);
       current.text = `${current.text}${needsSpace ? " " : ""}${item.text.trim()}`;
       current.right = Math.max(current.right, item.x + item.width);
+      current.fontSize = Math.max(current.fontSize, item.fontSize);
     }
     previous = item;
   }

@@ -87,6 +87,54 @@ describe("parsePdf", () => {
     expect(parsed.blocks).toHaveLength(2);
   });
 
+  it("reads columns whose baselines don't line up, under a full-width title", async () => {
+    const left = [
+      "The left column begins the story here and",
+      "keeps going with a second line of the text",
+      "and finishes the left column paragraph now.",
+      "One more left line that the right one lacks.",
+    ];
+    const right = [
+      "The right column starts afterwards with more",
+      "words that continue the right side story and",
+      "closes the article on the right side here.",
+    ];
+    const runs = [
+      { text: "Quarterly Report", x: 230, top: 60, size: 20 },
+      ...left.map((text, index) => ({ text, x: 50, top: 100 + index * 14 })),
+      ...right.map((text, index) => ({ text, x: 320, top: 107 + index * 14 })),
+    ];
+    const blocks = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
+    expect(blocks.map((block) => block.text)).toEqual([
+      "Quarterly Report",
+      left.join(" "),
+      right.join(" "),
+    ]);
+  });
+
+  it("keeps a heading at the top of the right column out of the left column's text", async () => {
+    const left = [
+      "The left column begins the story here and",
+      "keeps going with a second line of the text",
+      "and finishes the left column paragraph now.",
+    ];
+    const right = [
+      "The right column starts afterwards with more",
+      "words that continue the right side story and",
+    ];
+    const runs = [
+      ...left.map((text, index) => ({ text, x: 50, top: 100 + index * 14 })),
+      { text: "Results", x: 320, top: 100, size: 16 },
+      ...right.map((text, index) => ({ text, x: 320, top: 122 + index * 14 })),
+    ];
+    const blocks = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
+    expect(blocks.map((block) => [block.kind, block.text])).toEqual([
+      ["paragraph", left.join(" ")],
+      ["heading", "Results"],
+      ["paragraph", right.join(" ")],
+    ]);
+  });
+
   it("rejects a mostly scanned PDF as having no text layer", async () => {
     const pdf = await createTestPdf([
       { runs: [], hasScannedImage: true },

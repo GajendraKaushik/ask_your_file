@@ -22,6 +22,7 @@ export interface LineSegment {
   text: string;
   x: number;
   right: number;
+  fontSize: number;
 }
 
 export interface TextLine {

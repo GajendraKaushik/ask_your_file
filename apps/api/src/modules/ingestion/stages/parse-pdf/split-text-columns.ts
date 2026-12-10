@@ -1,37 +1,107 @@
-import type { PdfPageLines, TextLine } from "./pdf-text-types.js";
+import type { LineSegment, PdfPageLines, TextLine } from "./pdf-text-types.js";
 
-/** Share of a page's lines that must be split in two for the page to count as two-column. */
-const MIN_TWO_COLUMN_LINE_SHARE = 0.5;
-/** Prose columns have long segments; table cells are short. */
+/** The gutter between two text columns is searched for in this middle band of the page. */
+const GUTTER_SEARCH_START = 0.35;
+const GUTTER_SEARCH_END = 0.65;
+const GUTTER_SEARCH_STEP_POINTS = 2;
+/** Full-width titles may cross the gutter; more crossings than this means one column. */
+const MAX_GUTTER_CROSSING_SHARE = 0.2;
+const MIN_LINES_PER_COLUMN = 2;
+/** Prose columns have long segments; table cells are short, so tables are not split. */
 const MIN_COLUMN_SEGMENT_CHARACTERS = 25;
 
-function toColumnLine(line: TextLine, segmentIndex: number): TextLine {
-  const segment = line.segments[segmentIndex] ?? { text: "", x: line.x, right: line.right };
-  return { ...line, text: segment.text, x: segment.x, right: segment.right, segments: [segment] };
+interface Gutter {
+  x: number;
+}
+
+function crossesGutter(segment: LineSegment, gutterX: number): boolean {
+  return segment.x < gutterX && segment.right > gutterX;
+}
+
+function medianTextLength(segments: LineSegment[]): number {
+  const lengths = segments.map((segment) => segment.text.length).sort((a, b) => a - b);
+  return lengths[Math.floor(lengths.length / 2)] ?? 0;
+}
+
+/** The centre of the widest run of positions crossed by the fewest segments. */
+function findLeastCrossedPosition(segments: LineSegment[], pageWidth: number): number {
+  const positions: number[] = [];
+  for (let x = pageWidth * GUTTER_SEARCH_START; x <= pageWidth * GUTTER_SEARCH_END; x += GUTTER_SEARCH_STEP_POINTS) {
+    positions.push(x);
+  }
+  const crossings = positions.map((x) => segments.filter((segment) => crossesGutter(segment, x)).length);
+  const fewest = Math.min(...crossings);
+
+  let best = { start: 0, length: 0 };
+  let runStart = -1;
+  crossings.forEach((count, index) => {
+    if (count === fewest && runStart === -1) runStart = index;
+    const runEnds = count !== fewest || index === crossings.length - 1;
+    if (runStart !== -1 && runEnds) {
+      const runEnd = count === fewest ? index : index - 1;
+      if (runEnd - runStart + 1 > best.length) best = { start: runStart, length: runEnd - runStart + 1 };
+      runStart = -1;
+    }
+  });
+  return positions[best.start + Math.floor((best.length - 1) / 2)] ?? pageWidth / 2;
+}
+
+/** Finds the empty vertical band between two prose columns, or null for a one-column page. */
+function findColumnGutter(page: PdfPageLines): Gutter | null {
+  const segments = page.lines.flatMap((line) => line.segments);
+  if (segments.length === 0) return null;
+  const x = findLeastCrossedPosition(segments, page.width);
+  const left = segments.filter((segment) => segment.right <= x);
+  const right = segments.filter((segment) => segment.x >= x);
+  const crossing = segments.length - left.length - right.length;
+  const isTwoColumn =
+    crossing <= segments.length * MAX_GUTTER_CROSSING_SHARE &&
+    left.length >= MIN_LINES_PER_COLUMN &&
+    right.length >= MIN_LINES_PER_COLUMN &&
+    medianTextLength(left) >= MIN_COLUMN_SEGMENT_CHARACTERS &&
+    medianTextLength(right) >= MIN_COLUMN_SEGMENT_CHARACTERS;
+  return isTwoColumn ? { x } : null;
+}
+
+function toLineOfSegments(line: TextLine, segments: LineSegment[]): TextLine {
+  return {
+    ...line,
+    text: segments.map((segment) => segment.text).join(" "),
+    x: Math.min(...segments.map((segment) => segment.x)),
+    right: Math.max(...segments.map((segment) => segment.right)),
+    fontSize: Math.max(...segments.map((segment) => segment.fontSize)),
+    segments,
+  };
 }
 
 /**
- * Two-column layouts put both columns on one visual line. When most lines have two long
- * segments split around the middle, the page is re-read as the left column, then the right.
+ * Re-reads a two-column page as the left column, then the right. Lines that cross the gutter,
+ * such as a full-width title, stay where they are and separate the column runs around them.
  */
 export function splitTextColumns(page: PdfPageLines): PdfPageLines {
-  const middle = page.width / 2;
-  const isColumnPair = (line: TextLine) =>
-    line.segments.length === 2 &&
-    (line.segments[0]?.right ?? middle) <= middle * 1.1 &&
-    (line.segments[1]?.x ?? 0) >= middle * 0.9 &&
-    line.segments.every((segment) => segment.text.length >= MIN_COLUMN_SEGMENT_CHARACTERS);
+  const gutter = findColumnGutter(page);
+  if (!gutter) return page;
 
-  const columnPairCount = page.lines.filter(isColumnPair).length;
-  if (page.lines.length === 0 || columnPairCount / page.lines.length < MIN_TWO_COLUMN_LINE_SHARE) {
-    return page;
+  const lines: TextLine[] = [];
+  let leftColumn: TextLine[] = [];
+  let rightColumn: TextLine[] = [];
+  const flushColumns = () => {
+    lines.push(...leftColumn, ...rightColumn);
+    leftColumn = [];
+    rightColumn = [];
+  };
+
+  for (const line of page.lines) {
+    if (line.segments.some((segment) => crossesGutter(segment, gutter.x))) {
+      flushColumns();
+      lines.push(line);
+      continue;
+    }
+    const leftSegments = line.segments.filter((segment) => segment.right <= gutter.x);
+    const rightSegments = line.segments.filter((segment) => segment.x >= gutter.x);
+    if (leftSegments.length > 0) leftColumn.push(toLineOfSegments(line, leftSegments));
+    if (rightSegments.length > 0) rightColumn.push(toLineOfSegments(line, rightSegments));
   }
-
-  const leftColumn = page.lines.flatMap((line) =>
-    line.segments.length === 2 ? [toColumnLine(line, 0)] : line.x < middle ? [line] : [],
-  );
-  const rightColumn = page.lines.flatMap((line) =>
-    line.segments.length === 2 ? [toColumnLine(line, 1)] : line.x >= middle ? [line] : [],
-  );
-  return { ...page, lines: [...leftColumn, ...rightColumn] };
+  flushColumns();
+  return { ...page, lines };
 }
