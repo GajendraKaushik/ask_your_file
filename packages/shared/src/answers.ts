@@ -89,6 +89,8 @@ export type AskQuestionRequest = z.infer<typeof askQuestionRequestSchema>;
 
 export const ANSWER_STREAM_STAGES = ["searching", "reading", "verifying"] as const;
 
+export type AnswerStreamStage = (typeof ANSWER_STREAM_STAGES)[number];
+
 export const answerStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("stage"), stage: z.enum(ANSWER_STREAM_STAGES) }),
   z.object({ type: z.literal("result"), messageId: z.uuid(), answer: answerResultSchema }),

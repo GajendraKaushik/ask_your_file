@@ -14,7 +14,11 @@ export const chatListResponseSchema = z.object({
   chats: z.array(chatSummarySchema),
 });
 
+export type ChatListResponse = z.infer<typeof chatListResponseSchema>;
+
 export const MESSAGE_ROLES = ["user", "assistant"] as const;
+
+export type MessageRole = (typeof MESSAGE_ROLES)[number];
 
 export const chatMessageSchema = z.object({
   id: z.uuid(),
@@ -30,6 +34,10 @@ export const chatMessagesResponseSchema = z.object({
   messages: z.array(chatMessageSchema),
 });
 
+export type ChatMessagesResponse = z.infer<typeof chatMessagesResponseSchema>;
+
 export const renameChatRequestSchema = z.object({
   title: z.string().trim().min(1).max(120),
 });
+
+export type RenameChatRequest = z.infer<typeof renameChatRequestSchema>;

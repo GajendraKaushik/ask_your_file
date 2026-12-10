@@ -73,6 +73,8 @@ export const documentListResponseSchema = z.object({
   documents: z.array(documentSummarySchema),
 });
 
+export type DocumentListResponse = z.infer<typeof documentListResponseSchema>;
+
 export const uploadDocumentResponseSchema = z.object({
   documentId: z.uuid(),
   versionId: z.uuid(),
@@ -90,6 +92,8 @@ export const documentFileUrlResponseSchema = z.object({
   mimeType: z.enum(SUPPORTED_MIME_TYPES),
   expiresInSeconds: z.number().int().positive(),
 });
+
+export type DocumentFileUrlResponse = z.infer<typeof documentFileUrlResponseSchema>;
 
 export const deletionReceiptSchema = z.object({
   documentId: z.uuid(),
