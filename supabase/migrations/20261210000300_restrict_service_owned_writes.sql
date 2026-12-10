@@ -7,3 +7,7 @@ revoke all on public.documents, public.document_versions, public.chunks, public.
 
 revoke insert, update, delete on public.document_versions, public.chunks, public.ingestion_jobs,
   public.usage_counters from authenticated;
+
+-- TRUNCATE ignores RLS, and REFERENCES / TRIGGER are never needed by clients.
+revoke truncate, references, trigger on public.documents, public.document_versions, public.chunks,
+  public.ingestion_jobs, public.chats, public.messages, public.usage_counters from authenticated;
