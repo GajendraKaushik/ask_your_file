@@ -319,23 +319,31 @@ sequenceDiagram
 ```ts
 type AnswerState = "answered" | "partial" | "conflicting" | "not_found";
 
-interface VerifiedClaim {
-  text: string;            // the model's sentence
-  quote: string;           // exact supporting text (verified server-side)
-  chunkId: string;
-  documentId: string;
-  documentTitle: string;
-  versionNumber: number;
+interface HighlightBox {
   pageNumber: number;
+  x: number; y: number; width: number; height: number; // page-relative 0–1, origin top-left
 }
 
-interface AnswerResult {
-  state: AnswerState;
-  claims: VerifiedClaim[];
-  missingAspects?: string; // for "partial"
-  closestPassages?: PassagePreview[]; // for "not_found"
-  trace: { searched: number; reranked: number; kept: number; quotesVerified: number; quotesRejected: number };
+interface VerifiedClaim {
+  chunkId: string; documentId: string; documentTitle: string;
+  versionNumber: number; pageNumber: number;
+  text: string;             // the model's sentence (non-empty)
+  quote: string;            // exact supporting text, verified server-side (non-empty)
+  highlightBoxes: HighlightBox[];
 }
+
+interface RetrievalTrace {
+  documentsSearched: number; passagesFound: number; passagesReranked: number;
+  passagesKept: number; quotesVerified: number; quotesRejected: number;
+}
+
+// Discriminated on `state`; each state carries only the fields it needs.
+type AnswerResult = { summary: string; trace: RetrievalTrace } & (
+  | { state: "answered"; claims: VerifiedClaim[] }                          // ≥ 1 claim
+  | { state: "partial"; claims: VerifiedClaim[]; missingAspects: string }   // ≥ 1 claim
+  | { state: "conflicting"; claims: VerifiedClaim[] }                       // ≥ 2 claims
+  | { state: "not_found"; claims: []; closestPassages: PassagePreview[] }
+);
 ```
 
 ### 6.2 Why two independent gates
