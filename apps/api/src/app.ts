@@ -1,0 +1,41 @@
+import express, { type Express } from "express";
+import { pinoHttp } from "pino-http";
+import type { Logger } from "pino";
+import type { AppConfig } from "./core/config/load-config.js";
+import { AppError } from "./core/errors/app-error.js";
+import { createErrorMiddleware } from "./core/errors/error-middleware.js";
+import { assignRequestId } from "./core/http/request-id.js";
+import {
+  createCorsMiddleware,
+  createIpRateLimiter,
+  createSecurityHeadersMiddleware,
+} from "./core/http/security-middleware.js";
+
+const JSON_BODY_LIMIT = "32kb";
+
+interface AppDependencies {
+  config: AppConfig;
+  logger: Logger;
+}
+
+export function buildApp({ config, logger }: AppDependencies): Express {
+  const app = express();
+  app.set("trust proxy", 1);
+
+  app.use(assignRequestId);
+  app.use(pinoHttp({ logger, genReqId: (request) => request.requestId }));
+  app.use(createSecurityHeadersMiddleware());
+  app.use(createCorsMiddleware(config.WEB_ORIGINS));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
+
+  app.get("/health", (_request, response) => {
+    response.json({ status: "ok" });
+  });
+
+  // After /health so uptime pings are never throttled; every other route is limited.
+  app.use(createIpRateLimiter());
+
+  app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
+  app.use(createErrorMiddleware(logger));
+  return app;
+}
