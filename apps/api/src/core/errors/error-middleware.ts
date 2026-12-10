@@ -43,8 +43,10 @@ export function createErrorMiddleware(logger: Logger): ErrorRequestHandler {
       );
     }
 
+    // A response that already started streaming can't carry a JSON error; cut the connection so
+    // the client sees a failure instead of a seemingly complete response.
     if (response.headersSent) {
-      response.end();
+      response.destroy();
       return;
     }
     const body: ApiError = {
