@@ -15,7 +15,7 @@ import { toDocumentSummary } from "./to-document-summary.js";
 import { toDocumentTitle } from "./to-document-title.js";
 import { validateUploadedFile } from "./upload-validation.js";
 
-export interface DocumentUpload {
+interface DocumentUpload {
   fileBuffer: Buffer;
   fileName: string;
   /** The browser's own file name (UTF-8); preferred over the multipart filename. */

@@ -5,7 +5,7 @@ import { AppError } from "../../core/errors/app-error.js";
 const DOCUMENTS_BUCKET = "documents";
 const BUSINESS_RULE_SQLSTATE = "P0001";
 
-export interface UploadRegistrationInput {
+interface UploadRegistrationInput {
   title: string;
   sha256: string;
   mimeType: SupportedMimeType;
@@ -14,7 +14,7 @@ export interface UploadRegistrationInput {
   replaceDocumentId: string | undefined;
 }
 
-export interface UploadRegistration {
+interface UploadRegistration {
   documentId: string;
   versionId: string;
   versionNumber: number;

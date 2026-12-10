@@ -2,7 +2,7 @@ import { MAX_UPLOAD_BYTES, type SupportedMimeType } from "@cwyd/shared";
 import { fileTypeFromBuffer } from "file-type";
 import { AppError } from "../../core/errors/app-error.js";
 
-export interface ValidatedUpload {
+interface ValidatedUpload {
   mimeType: SupportedMimeType;
   fileExtension: string;
 }
