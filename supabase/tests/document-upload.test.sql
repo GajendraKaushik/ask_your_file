@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(16);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'uploader-a@example.test'),
@@ -33,8 +33,24 @@ select throws_ok(
   $$select * from public.register_document_upload(
       'Bad.pdf', repeat('b', 64), 'application/pdf', 1000, '../x', null)$$,
   'P0001',
-  'VALIDATION_FAILED',
+  'UNSUPPORTED_FILE_TYPE',
   'a file extension can''t smuggle a path'
+);
+
+select throws_ok(
+  $$select * from public.register_document_upload(
+      'Tool.exe', repeat('b', 64), 'application/x-msdownload', 1000, 'exe', null)$$,
+  'P0001',
+  'UNSUPPORTED_FILE_TYPE',
+  'calling the function directly can''t register an unsupported type'
+);
+
+select throws_ok(
+  $$select * from public.register_document_upload(
+      'Big.pdf', repeat('b', 64), 'application/pdf', 21 * 1024 * 1024, 'pdf', null)$$,
+  'P0001',
+  'FILE_TOO_LARGE',
+  'calling the function directly can''t register a file over the size limit'
 );
 
 select lives_ok(
@@ -89,8 +105,8 @@ select throws_ok(
   $$select * from public.register_document_upload(
       'Huge.pdf', repeat('e', 64), 'application/pdf', 300 * 1024 * 1024, 'pdf', null)$$,
   'P0001',
-  'STORAGE_LIMIT_REACHED',
-  'the per-user storage cap is enforced'
+  'FILE_TOO_LARGE',
+  'a single file can''t exceed the upload size limit'
 );
 
 -- User B ----------------------------------------------------------------------------------

@@ -5,12 +5,27 @@
 --   or cancel_document_upload    : compensates when step 2 fails
 -- Errors are raised with SQLSTATE P0001 and an API error code as the message.
 
--- Must equal MAX_DOCUMENTS_PER_USER and MAX_STORAGE_BYTES_PER_USER in packages/shared/src/limits.ts.
+-- Must equal MAX_DOCUMENTS_PER_USER, MAX_STORAGE_BYTES_PER_USER and MAX_UPLOAD_BYTES in
+-- packages/shared/src/limits.ts.
 create or replace function public.document_limits()
-returns table (max_documents integer, max_storage_bytes bigint)
+returns table (max_documents integer, max_storage_bytes bigint, max_upload_bytes bigint)
 language sql
 immutable
-as $$ select 25, 200::bigint * 1024 * 1024 $$;
+as $$ select 25, 200::bigint * 1024 * 1024, 20::bigint * 1024 * 1024 $$;
+
+-- The only accepted (mime type, file extension) pairs; must match SUPPORTED_MIME_TYPES.
+create or replace function public.is_supported_upload_type(p_mime_type text, p_file_extension text)
+returns boolean
+language sql
+immutable
+as $$
+  select (p_mime_type, p_file_extension) in (
+    ('application/pdf', 'pdf'),
+    ('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx'),
+    ('text/plain', 'txt'),
+    ('text/markdown', 'md')
+  )
+$$;
 
 create or replace function public.register_document_upload(
   p_title text,
@@ -36,13 +51,17 @@ begin
   if v_user_id is null then
     raise exception using errcode = 'P0001', message = 'UNAUTHENTICATED';
   end if;
-  if p_file_extension !~ '^[a-z0-9]{1,8}$' or p_byte_size <= 0 then
-    raise exception using errcode = 'P0001', message = 'VALIDATION_FAILED';
+  -- The function is callable directly over the API, so it re-checks what the API validated.
+  select * into v_limits from public.document_limits();
+  if not public.is_supported_upload_type(p_mime_type, p_file_extension) then
+    raise exception using errcode = 'P0001', message = 'UNSUPPORTED_FILE_TYPE';
+  end if;
+  if p_byte_size <= 0 or p_byte_size > v_limits.max_upload_bytes then
+    raise exception using errcode = 'P0001', message = 'FILE_TOO_LARGE';
   end if;
 
   -- One upload registration at a time per user, so caps can't be exceeded by parallel requests.
   perform pg_advisory_xact_lock(hashtextextended(v_user_id::text, 0));
-  select * into v_limits from public.document_limits();
 
   if exists (
     select 1 from public.document_versions v
@@ -163,6 +182,7 @@ revoke execute on function public.register_document_upload(text, text, text, big
 revoke execute on function public.mark_document_upload_complete(uuid) from public, anon;
 revoke execute on function public.cancel_document_upload(uuid) from public, anon;
 revoke execute on function public.document_limits() from public, anon;
+revoke execute on function public.is_supported_upload_type(text, text) from public, anon;
 grant execute on function public.register_document_upload(text, text, text, bigint, text, uuid)
   to authenticated;
 grant execute on function public.mark_document_upload_complete(uuid) to authenticated;
