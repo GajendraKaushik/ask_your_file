@@ -8,7 +8,11 @@ const config = loadConfig();
 const logger = createLogger(config.LOG_LEVEL);
 const app = buildApp({ config, logger });
 
-const server = app.listen(config.PORT, () => {
+const server = app.listen(config.PORT, (error) => {
+  if (error) {
+    logger.fatal({ err: error, port: config.PORT }, "api failed to listen");
+    process.exit(1);
+  }
   logger.info({ port: config.PORT }, "api listening");
 });
 
