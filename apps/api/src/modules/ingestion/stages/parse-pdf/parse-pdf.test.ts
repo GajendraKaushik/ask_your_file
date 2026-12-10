@@ -58,6 +58,38 @@ describe("parsePdf", () => {
     expect(table?.tableRows?.[1]).toEqual(["Gold", "$40", "50 GB"]);
   });
 
+  it("reads a spec sheet whose headers are centred and whose rows leave cells empty", async () => {
+    const cellRun = (text: string, columnCentre: number, top: number) => ({
+      text,
+      x: columnCentre - text.length * 2.6,
+      top,
+    });
+    const rows = [
+      ["Model", "Weight", "Notes"],
+      ["X100", "1.2 kg", "Compact"],
+      ["X200 Pro", "12.75 kg", ""],
+      ["Z9", "0.9 kg", "Travel size"],
+    ];
+    const runs = rows.flatMap((row, rowIndex) =>
+      row.flatMap((cell, column) =>
+        cell ? [cellRun(cell, 110 + column * 170, 100 + rowIndex * 15)] : [],
+      ),
+    );
+    const [table] = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
+    expect(table?.kind).toBe("table");
+    expect(table?.tableRows).toEqual(rows);
+  });
+
+  it("leaves a numbered list as text instead of turning it into a table", async () => {
+    const steps = ["Open the settings page.", "Choose the plan to cancel.", "Confirm in the dialog."];
+    const runs = steps.flatMap((step, index) => [
+      { text: `${index + 1}.`, x: 72, top: 100 + index * 15 },
+      { text: step, x: 100, top: 100 + index * 15 },
+    ]);
+    const blocks = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
+    expect(blocks.every((block) => block.kind !== "table")).toBe(true);
+  });
+
   it("drops running headers and page-number footers repeated on every page", async () => {
     const allText = (await parsePolicyDocument()).blocks.map((block) => block.text).join("\n");
     expect(allText).not.toContain("ACME Corp - Internal");
