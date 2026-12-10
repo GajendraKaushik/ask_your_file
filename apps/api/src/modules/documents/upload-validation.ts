@@ -34,8 +34,14 @@ function readLowercaseExtension(fileName: string): string {
   return lastDot === -1 ? "" : fileName.slice(lastDot + 1).toLowerCase();
 }
 
-/** Text has no NUL bytes and almost no other control bytes; the encoding is decided later. */
+const UTF16_BYTE_ORDER_MARKS = [Buffer.from([0xff, 0xfe]), Buffer.from([0xfe, 0xff])];
+
+/**
+ * Text has no NUL bytes and almost no other control bytes; the encoding is decided later.
+ * UTF-16 text (full of NUL bytes) is recognised by its byte-order mark.
+ */
 function looksLikeText(buffer: Buffer): boolean {
+  if (UTF16_BYTE_ORDER_MARKS.some((mark) => buffer.subarray(0, 2).equals(mark))) return true;
   const sample = buffer.subarray(0, TEXT_SAMPLE_BYTES);
   let controlBytes = 0;
   for (const byte of sample) {
@@ -55,14 +61,15 @@ export async function validateUploadedFile(buffer: Buffer, fileName: string): Pr
   if (buffer.length === 0) throw new AppError("EMPTY_FILE");
   if (buffer.length > MAX_UPLOAD_BYTES) throw new AppError("FILE_TOO_LARGE");
 
-  const detected = await fileTypeFromBuffer(buffer);
-  if (detected) {
-    const supported = SUPPORTED_TYPE_BY_DETECTED_MIME.get(detected.mime);
-    if (supported) return supported;
-    throw new AppError("UNSUPPORTED_FILE_TYPE", { internalDetail: `detected ${detected.mime}` });
-  }
-
+  // Text is checked first: short signatures such as "BM" (bitmap) can start ordinary text, while
+  // executables and archives always contain NUL bytes and so never pass as text.
   const textType = TEXT_TYPE_BY_EXTENSION.get(readLowercaseExtension(fileName));
   if (textType && looksLikeText(buffer)) return textType;
-  throw new AppError("UNSUPPORTED_FILE_TYPE", { internalDetail: "no signature and not text" });
+
+  const detected = await fileTypeFromBuffer(buffer);
+  const supported = detected ? SUPPORTED_TYPE_BY_DETECTED_MIME.get(detected.mime) : undefined;
+  if (supported) return supported;
+  throw new AppError("UNSUPPORTED_FILE_TYPE", {
+    internalDetail: detected ? `detected ${detected.mime}` : "no signature and not text",
+  });
 }

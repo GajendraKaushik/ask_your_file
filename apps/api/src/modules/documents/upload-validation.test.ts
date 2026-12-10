@@ -50,6 +50,22 @@ describe("validateUploadedFile", () => {
     expect((await validateUploadedFile(latin1, "menu.txt")).mimeType).toBe("text/plain");
   });
 
+  it("accepts text that happens to start like a bitmap signature", async () => {
+    const text = Buffer.from("BMW service notes: next inspection in March.\n");
+    expect((await validateUploadedFile(text, "car.txt")).mimeType).toBe("text/plain");
+  });
+
+  it("accepts UTF-16 text marked with a byte-order mark", async () => {
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Notes", "utf16le")]);
+    expect((await validateUploadedFile(utf16, "notes.txt")).mimeType).toBe("text/plain");
+  });
+
+  it("rejects an executable renamed to .txt", async () => {
+    await expect(validateUploadedFile(WINDOWS_EXECUTABLE_BYTES, "notes.txt")).rejects.toMatchObject({
+      code: "UNSUPPORTED_FILE_TYPE",
+    });
+  });
+
   it("rejects binary bytes named .txt", async () => {
     const binary = Buffer.from([0x00, 0x01, 0x02, 0x03, 0xff, 0x00, 0x10]);
     await expect(validateUploadedFile(binary, "notes.txt")).rejects.toMatchObject({
