@@ -1,0 +1,202 @@
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../../app.js";
+import { loadConfig } from "../../core/config/load-config.js";
+import { createLogger } from "../../core/logger/create-logger.js";
+import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-supabase-access-token-verifier.js";
+import { TEST_ENVIRONMENT } from "../build-test-app.js";
+import {
+  buildUniformTestEmbedding,
+  createTestResourceRegistry,
+  createTwoTenantFixture,
+  readIsolationEnvironment,
+  type TwoTenantFixture,
+} from "./create-two-tenant-fixture.js";
+
+const isolationEnvironment = readIsolationEnvironment();
+if (!isolationEnvironment && process.env.CI) {
+  throw new Error("TEST_SUPABASE_* must be set in CI; the isolation suite may never be skipped there.");
+}
+const SETUP_TIMEOUT_MS = 60_000;
+const PERMISSION_DENIED = "42501";
+
+/**
+ * Cross-tenant checks against a real Supabase stack: user B attacks user A's data through the API
+ * and directly through Supabase with B's own token. Skipped locally unless TEST_SUPABASE_* is set.
+ */
+describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () => {
+  let fixture: TwoTenantFixture;
+  const registry = isolationEnvironment ? createTestResourceRegistry(isolationEnvironment) : null;
+
+  beforeAll(async () => {
+    if (!isolationEnvironment || !registry) return;
+    fixture = await createTwoTenantFixture(isolationEnvironment, registry);
+  }, SETUP_TIMEOUT_MS);
+
+  afterAll(async () => {
+    await registry?.removeAll();
+  }, SETUP_TIMEOUT_MS);
+
+  function buildRealApp() {
+    if (!isolationEnvironment) throw new Error("isolation environment missing");
+    return buildApp({
+      config: loadConfig({
+        ...TEST_ENVIRONMENT,
+        SUPABASE_URL: isolationEnvironment.supabaseUrl,
+        SUPABASE_PUBLISHABLE_KEY: isolationEnvironment.supabasePublishableKey,
+      }),
+      logger: createLogger("silent"),
+      verifyAccessToken: createSupabaseAccessTokenVerifier(isolationEnvironment),
+    });
+  }
+
+  it("identifies each user only as themselves through the API", async () => {
+    const response = await request(buildRealApp())
+      .get(`/me?userId=${fixture.tenantA.userId}`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.userId).toBe(fixture.tenantB.userId);
+  });
+
+  // Every "B can't" check is paired with an "owner can" check, so a feature that is broken for
+  // everyone can't make the suite pass.
+
+  async function searchAs(tenant: TwoTenantFixture["tenantA"], queryText: string) {
+    const { data: searchResults, error } = await tenant.db.rpc("search_chunks_hybrid", {
+      query_embedding: buildUniformTestEmbedding(),
+      query_text: queryText,
+      match_count: 20,
+    });
+    expect(error).toBeNull();
+    return (searchResults ?? []) as { content: string; document_id: string }[];
+  }
+
+  it("hides user A's documents from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("documents")
+      .select("id")
+      .eq("id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("documents")
+      .select("id")
+      .eq("id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.error).toBeNull();
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("hides user A's passages from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("chunks")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("chunks")
+      .select("id")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.error).toBeNull();
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("never returns user A's passages in user B's search", async () => {
+    const ownResults = await searchAs(fixture.tenantA, fixture.tenantA.secretPhrase);
+    const intruderResults = await searchAs(fixture.tenantB, fixture.tenantA.secretPhrase);
+
+    expect(ownResults.map((row) => row.content)).toContain(fixture.tenantA.secretPhrase);
+    expect(intruderResults.map((row) => row.content)).toContain(fixture.tenantB.secretPhrase);
+    expect(intruderResults.some((row) => row.document_id === fixture.tenantA.documentId)).toBe(
+      false,
+    );
+  });
+
+  it("refuses to let user B download user A's file", async () => {
+    const ownDownload = await fixture.tenantA.db.storage
+      .from("documents")
+      .download(fixture.tenantA.storagePath);
+    const intruderDownload = await fixture.tenantB.db.storage
+      .from("documents")
+      .download(fixture.tenantA.storagePath);
+    expect(ownDownload.error).toBeNull();
+    expect(intruderDownload.data).toBeNull();
+    expect(intruderDownload.error).not.toBeNull();
+  });
+
+  it("refuses to let user B delete user A's document", async () => {
+    await fixture.tenantB.db.from("documents").delete().eq("id", fixture.tenantA.documentId);
+    const { data: remainingDocuments } = await fixture.tenantA.db
+      .from("documents")
+      .select("id")
+      .eq("id", fixture.tenantA.documentId);
+    expect(remainingDocuments).toHaveLength(1);
+  });
+
+  it("refuses to let user B create a document owned by user A", async () => {
+    const forgedTitle = `forged-${fixture.tenantB.userId}`;
+    const { error } = await fixture.tenantB.db
+      .from("documents")
+      .insert({ user_id: fixture.tenantA.userId, title: forgedTitle });
+    const { data: forgedDocuments } = await fixture.admin
+      .from("documents")
+      .select("id")
+      .eq("title", forgedTitle);
+
+    expect(error?.code).toBe(PERMISSION_DENIED);
+    expect(forgedDocuments).toEqual([]);
+  });
+
+  it("hides user A's version rows (and their storage paths) from user B", async () => {
+    const ownView = await fixture.tenantA.db
+      .from("document_versions")
+      .select("storage_path")
+      .eq("document_id", fixture.tenantA.documentId);
+    const intruderView = await fixture.tenantB.db
+      .from("document_versions")
+      .select("storage_path")
+      .eq("document_id", fixture.tenantA.documentId);
+    expect(ownView.data).toHaveLength(1);
+    expect(intruderView.data).toEqual([]);
+  });
+
+  it("refuses to let user B rename user A's document", async () => {
+    await fixture.tenantB.db
+      .from("documents")
+      .update({ title: "renamed by B" })
+      .eq("id", fixture.tenantA.documentId);
+    const { data: renamedDocument } = await fixture.admin
+      .from("documents")
+      .select("title")
+      .eq("id", fixture.tenantA.documentId)
+      .single();
+    expect(renamedDocument?.title).toBe("Isolation");
+  });
+
+  it("refuses to let user B remove user A's file", async () => {
+    await fixture.tenantB.db.storage.from("documents").remove([fixture.tenantA.storagePath]);
+    const { error } = await fixture.tenantA.db.storage
+      .from("documents")
+      .download(fixture.tenantA.storagePath);
+    expect(error).toBeNull();
+  });
+
+  it("refuses to let user B list the files in user A's folder", async () => {
+    const ownListing = await fixture.tenantA.db.storage
+      .from("documents")
+      .list(`${fixture.tenantA.userId}/${fixture.tenantA.documentId}`);
+    const intruderListing = await fixture.tenantB.db.storage
+      .from("documents")
+      .list(`${fixture.tenantA.userId}/${fixture.tenantA.documentId}`);
+    expect(ownListing.data).toHaveLength(1);
+    expect(intruderListing.data ?? []).toEqual([]);
+  });
+
+  it("refuses to let user B upload into user A's folder", async () => {
+    const intruderPath = `${fixture.tenantA.userId}/${fixture.tenantA.documentId}/planted.txt`;
+    const { error } = await fixture.tenantB.db.storage
+      .from("documents")
+      .upload(intruderPath, "planted", { contentType: "text/plain" });
+    expect(error).not.toBeNull();
+  });
+
+  it.todo("CWYD-007: an upload whose body names user A is saved under user B");
+});
