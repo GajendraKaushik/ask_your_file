@@ -1,0 +1,139 @@
+import { readFile } from "node:fs/promises";
+import { MAX_PDF_PAGES } from "@cwyd/shared";
+import { describe, expect, it } from "vitest";
+import { createTestPdf, type TestPage } from "./create-test-pdf.js";
+import { parsePdf } from "./parse-pdf.js";
+
+function policyPage(pageNumber: number): TestPage {
+  return {
+    runs: [
+      { text: "ACME Corp - Internal", x: 72, top: 30, size: 9 },
+      { text: pageNumber === 1 ? "Refund Policy" : `Section ${pageNumber}`, x: 72, top: 100, size: 20 },
+      { text: "Customers may request a full refund within thirty days of pur-", x: 72, top: 140 },
+      { text: "chase. Refunds are issued to the original payment method.", x: 72, top: 154 },
+      { text: "A second paragraph starts after a gap.", x: 72, top: 190 },
+      { text: "Plan", x: 72, top: 240 },
+      { text: "Monthly fee", x: 250, top: 240 },
+      { text: "Data cap", x: 420, top: 240 },
+      { text: "Gold", x: 72, top: 255 },
+      { text: "$40", x: 250, top: 255 },
+      { text: "50 GB", x: 420, top: 255 },
+      { text: "Silver", x: 72, top: 270 },
+      { text: "$25", x: 250, top: 270 },
+      { text: "20 GB", x: 420, top: 270 },
+      { text: `Page ${pageNumber} of 3`, x: 280, top: 770, size: 9 },
+    ],
+  };
+}
+
+async function parsePolicyDocument() {
+  return parsePdf(await createTestPdf([policyPage(1), policyPage(2), policyPage(3)]));
+}
+
+describe("parsePdf", () => {
+  it("reads headings, paragraphs and tables in order with page numbers", async () => {
+    const parsed = await parsePolicyDocument();
+    const firstPage = parsed.blocks.filter((block) => block.pageStart === 1);
+
+    expect(parsed.pageCount).toBe(3);
+    expect(firstPage.map((block) => block.kind)).toEqual(["heading", "paragraph", "paragraph", "table"]);
+    expect(firstPage[0]).toMatchObject({ text: "Refund Policy", headingLevel: 1 });
+  });
+
+  it("re-joins words hyphenated across a line break", async () => {
+    const parsed = await parsePolicyDocument();
+    expect(parsed.blocks[1]?.text).toContain("thirty days of purchase. Refunds");
+  });
+
+  it("renders a table as Markdown with its header row", async () => {
+    const table = (await parsePolicyDocument()).blocks.find((block) => block.kind === "table");
+    expect(table?.text).toBe(
+      [
+        "| Plan | Monthly fee | Data cap |",
+        "| --- | --- | --- |",
+        "| Gold | $40 | 50 GB |",
+        "| Silver | $25 | 20 GB |",
+      ].join("\n"),
+    );
+    expect(table?.tableRows?.[1]).toEqual(["Gold", "$40", "50 GB"]);
+  });
+
+  it("drops running headers and page-number footers repeated on every page", async () => {
+    const allText = (await parsePolicyDocument()).blocks.map((block) => block.text).join("\n");
+    expect(allText).not.toContain("ACME Corp - Internal");
+    expect(allText).not.toMatch(/Page \d of 3/);
+  });
+
+  it("records page-relative boxes that point at each line", async () => {
+    const paragraph = (await parsePolicyDocument()).blocks[1];
+    expect(paragraph?.spans).toHaveLength(2);
+    const [firstLine] = paragraph?.spans ?? [];
+    expect(firstLine).toMatchObject({ pageNumber: 1, charStart: 0 });
+    expect(firstLine?.x).toBeCloseTo(72 / 612, 2);
+    expect(firstLine?.y).toBeGreaterThan(0.15);
+    expect(firstLine?.y).toBeLessThan(0.18);
+  });
+
+  it("reads a two-column page column by column", async () => {
+    const left = ["The left column begins the story here and", "and finishes the left column paragraph now."];
+    const right = ["The right column starts afterwards with more", "and closes the article on the right side."];
+    const runs = left.flatMap((text, index) => [
+      { text, x: 50, top: 100 + index * 14 },
+      { text: right[index] ?? "", x: 320, top: 100 + index * 14 },
+    ]);
+    const parsed = await parsePdf(await createTestPdf([{ runs }]));
+    const text = parsed.blocks.map((block) => block.text).join(" ");
+    expect(text.indexOf("finishes the left column")).toBeLessThan(text.indexOf("The right column"));
+    expect(parsed.blocks).toHaveLength(2);
+  });
+
+  it("rejects a mostly scanned PDF as having no text layer", async () => {
+    const pdf = await createTestPdf([
+      { runs: [] },
+      { runs: [] },
+      { runs: [{ text: "Only one page has selectable text here.", x: 72, top: 100 }] },
+    ]);
+    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_NO_TEXT_LAYER", isPermanent: true });
+  });
+
+  it("keeps the text pages of a partly scanned PDF and reports the scanned ones", async () => {
+    const pdf = await createTestPdf([
+      { runs: [{ text: "Readable text page number one with content.", x: 72, top: 100 }] },
+      { runs: [] },
+    ]);
+    const parsed = await parsePdf(pdf);
+    expect(parsed.scannedPageNumbers).toEqual([2]);
+    expect(parsed.blocks).toHaveLength(1);
+  });
+
+  it("rejects bytes that are not a readable PDF", async () => {
+    await expect(parsePdf(new TextEncoder().encode("%PDF-1.7 truncated"))).rejects.toMatchObject({
+      code: "PDF_UNREADABLE",
+      isPermanent: true,
+    });
+  });
+
+  it("rejects a password-protected PDF with a reason the user can act on", async () => {
+    const pdf = await readFile(new URL("./__fixtures__/password-protected.pdf", import.meta.url));
+    await expect(parsePdf(new Uint8Array(pdf))).rejects.toMatchObject({
+      code: "PDF_PASSWORD_PROTECTED",
+      isPermanent: true,
+    });
+  });
+
+  it("rejects a PDF longer than the page limit", async () => {
+    const page = { runs: [{ text: "A page of a very long document.", x: 72, top: 100 }] };
+    const pdf = await createTestPdf(Array.from({ length: MAX_PDF_PAGES + 1 }, () => page));
+    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_TOO_MANY_PAGES" });
+  });
+
+  it("keeps boxes inside the page on rotated pages", async () => {
+    const pdf = await createTestPdf([
+      { rotation: 90, runs: [{ text: "Rotated page text that is still extracted.", x: 72, top: 100 }] },
+    ]);
+    const [span] = (await parsePdf(pdf)).blocks[0]?.spans ?? [];
+    expect(span).toBeDefined();
+    expect((span?.x ?? 0) + (span?.width ?? 0)).toBeLessThanOrEqual(1);
+    expect((span?.y ?? 0) + (span?.height ?? 0)).toBeLessThanOrEqual(1);
+  });
+});
