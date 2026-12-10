@@ -41,6 +41,7 @@ export type PassagePreview = z.infer<typeof passagePreviewSchema>;
 export const retrievalTraceSchema = z.object({
   documentsSearched: z.number().int().nonnegative(),
   passagesFound: z.number().int().nonnegative(),
+  passagesReranked: z.number().int().nonnegative(),
   passagesKept: z.number().int().nonnegative(),
   quotesVerified: z.number().int().nonnegative(),
   quotesRejected: z.number().int().nonnegative(),

@@ -109,6 +109,7 @@ describe("answerStreamEventSchema", () => {
         trace: {
           documentsSearched: 3,
           passagesFound: 12,
+          passagesReranked: 12,
           passagesKept: 0,
           quotesVerified: 0,
           quotesRejected: 0,
