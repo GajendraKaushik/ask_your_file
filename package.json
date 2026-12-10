@@ -16,8 +16,9 @@
     "format": "prettier --write \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,mjs,json,css,yml,yaml}\"",
     "knip": "knip",
+    "duplicates": "jscpd apps packages scripts",
     "test": "vitest run --passWithNoTests",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm run test"
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run knip && npm run duplicates && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
@@ -27,6 +28,7 @@
     "eslint-plugin-import-x": "^4.16.0",
     "eslint-plugin-unused-imports": "^4.2.0",
     "globals": "^16.4.0",
+    "jscpd": "^4.0.5",
     "knip": "^5.64.0",
     "prettier": "^3.6.0",
     "typescript": "^5.9.0",
