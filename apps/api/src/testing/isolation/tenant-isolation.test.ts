@@ -58,49 +58,49 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
   });
 
   it("hides user A's documents from user B", async () => {
-    const { data, error } = await fixture.tenantB.db
+    const { data: visibleDocuments, error } = await fixture.tenantB.db
       .from("documents")
       .select("id")
       .eq("id", fixture.tenantA.documentId);
     expect(error).toBeNull();
-    expect(data).toEqual([]);
+    expect(visibleDocuments).toEqual([]);
   });
 
   it("hides user A's passages from user B", async () => {
-    const { data, error } = await fixture.tenantB.db
+    const { data: visibleChunks, error } = await fixture.tenantB.db
       .from("chunks")
       .select("id")
       .eq("document_id", fixture.tenantA.documentId);
     expect(error).toBeNull();
-    expect(data).toEqual([]);
+    expect(visibleChunks).toEqual([]);
   });
 
   it("never returns user A's passages in user B's search", async () => {
-    const { data, error } = await fixture.tenantB.db.rpc("search_chunks_hybrid", {
+    const { data: searchResults, error } = await fixture.tenantB.db.rpc("search_chunks_hybrid", {
       query_embedding: buildUniformTestEmbedding(),
       query_text: fixture.tenantA.secretPhrase,
       match_count: 20,
     });
     expect(error).toBeNull();
-    const returnedContent = (data ?? []).map((row: { content: string }) => row.content);
+    const returnedContent = (searchResults ?? []).map((row: { content: string }) => row.content);
     expect(returnedContent).not.toContain(fixture.tenantA.secretPhrase);
   });
 
   it("refuses to let user B download user A's file", async () => {
-    const { data, error } = await fixture.tenantB.db.storage
+    const { data: downloadedFile, error } = await fixture.tenantB.db.storage
       .from("documents")
       .download(fixture.tenantA.storagePath);
-    expect(data).toBeNull();
+    expect(downloadedFile).toBeNull();
     expect(error).not.toBeNull();
   });
 
   it("refuses to let user B delete user A's document", async () => {
     await fixture.tenantB.db.from("documents").delete().eq("id", fixture.tenantA.documentId);
-    const { data } = await fixture.tenantA.db
+    const { data: remainingDocuments } = await fixture.tenantA.db
       .from("documents")
       .select("id")
       .eq("id", fixture.tenantA.documentId);
-    expect(data).toHaveLength(1);
+    expect(remainingDocuments).toHaveLength(1);
   });
 
   it("refuses to let user B create a document owned by user A", async () => {
