@@ -7,7 +7,7 @@ const CLIENT_OPTIONS = {
 
 const EMBEDDING_DIMENSIONS = 384;
 
-export interface IsolationEnvironment {
+interface IsolationEnvironment {
   supabaseUrl: string;
   supabasePublishableKey: string;
   supabaseSecretKey: string;
@@ -22,7 +22,7 @@ export function readIsolationEnvironment(): IsolationEnvironment | null {
   return { supabaseUrl, supabasePublishableKey, supabaseSecretKey };
 }
 
-export interface TestTenant {
+interface TestTenant {
   userId: string;
   accessToken: string;
   /** Talks to Postgres and Storage as this user, exactly like the API's user-scoped client. */
