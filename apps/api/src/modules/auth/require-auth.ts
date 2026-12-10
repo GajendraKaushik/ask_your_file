@@ -4,7 +4,6 @@ import type { AccessTokenVerifier } from "./verify-access-token.js";
 
 export interface AuthContext {
   userId: string;
-  accessToken: string;
 }
 
 const BEARER_PREFIX = "Bearer ";
@@ -22,7 +21,7 @@ export function createRequireAuth(verifyAccessToken: AccessTokenVerifier): Reque
     const accessToken = readBearerToken(request);
     if (!accessToken) throw new AppError("UNAUTHENTICATED", { internalDetail: "no bearer token" });
     const { userId } = await verifyAccessToken(accessToken);
-    request.auth = { userId, accessToken };
+    request.auth = { userId };
     next();
   };
 }

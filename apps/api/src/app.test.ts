@@ -1,5 +1,6 @@
 import { Writable } from "node:stream";
 import request from "supertest";
+import { currentUserResponseSchema } from "@cwyd/shared";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "./core/logger/create-logger.js";
 import {
@@ -114,6 +115,6 @@ describe("api foundation", () => {
       .set("Authorization", `Bearer ${TEST_ACCESS_TOKEN}`)
       .set("X-User-Id", "someone-else");
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ userId: TEST_USER_ID });
+    expect(currentUserResponseSchema.parse(response.body)).toEqual({ userId: TEST_USER_ID });
   });
 });
