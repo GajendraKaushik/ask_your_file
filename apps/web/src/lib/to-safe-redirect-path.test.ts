@@ -6,7 +6,16 @@ describe("toSafeRedirectPath", () => {
     expect(toSafeRedirectPath("/chat?doc=1", "/fallback")).toBe("/chat?doc=1");
   });
 
-  it.each(["https://evil.example.com", "//evil.example.com", "/\\evil.example.com", "chat", ""])(
+  it.each([
+    "https://evil.example.com",
+    "//evil.example.com",
+    "/\\evil.example.com",
+    "/\t/evil.example.com",
+    "/\n/evil.example.com",
+    "/\r\\evil.example.com",
+    "chat",
+    "",
+  ])(
     "replaces %j with the fallback",
     (candidate) => {
       expect(toSafeRedirectPath(candidate, "/fallback")).toBe("/fallback");
