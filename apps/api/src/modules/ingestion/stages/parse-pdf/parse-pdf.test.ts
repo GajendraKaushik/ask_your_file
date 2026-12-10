@@ -45,6 +45,31 @@ describe("parsePdf", () => {
     expect(parsed.blocks[1]?.text).toContain("thirty days of purchase. Refunds");
   });
 
+  it("keeps each line's span on exactly that line's characters after re-joining", async () => {
+    const paragraph = (await parsePolicyDocument()).blocks[1];
+    const spanTexts = (paragraph?.spans ?? []).map((span) =>
+      paragraph?.text.slice(span.charStart, span.charEnd),
+    );
+    expect(spanTexts).toEqual([
+      "Customers may request a full refund within thirty days of pur",
+      "chase. Refunds are issued to the original payment method.",
+    ]);
+  });
+
+  it("continues a sentence that runs over a page break", async () => {
+    const pdf = await createTestPdf([
+      { runs: [{ text: "The warranty covers parts and labour for two", x: 72, top: 700 }] },
+      { runs: [{ text: "years from the date of delivery to the buyer.", x: 72, top: 100 }] },
+    ]);
+    const [paragraph, ...rest] = (await parsePdf(pdf)).blocks;
+    expect(rest).toHaveLength(0);
+    expect(paragraph).toMatchObject({
+      text: "The warranty covers parts and labour for two years from the date of delivery to the buyer.",
+      pageStart: 1,
+      pageEnd: 2,
+    });
+  });
+
   it("renders a table as Markdown with its header row", async () => {
     const table = (await parsePolicyDocument()).blocks.find((block) => block.kind === "table");
     expect(table?.text).toBe(

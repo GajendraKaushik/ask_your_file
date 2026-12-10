@@ -41,11 +41,22 @@ function createSingleLineBlock(
 /** Joins a line onto a paragraph, re-joining words hyphenated across the line break. */
 function appendLineToParagraph(paragraph: ParsedBlock, line: TextLine, page: PdfPageLines): void {
   const isHyphenatedWord = /[a-z]-$/i.test(paragraph.text) && /^[a-z]/.test(line.text);
-  if (isHyphenatedWord) paragraph.text = paragraph.text.slice(0, -1);
-  else paragraph.text = `${paragraph.text} `;
+  if (isHyphenatedWord) {
+    paragraph.text = paragraph.text.slice(0, -1);
+    const previousSpan = paragraph.spans.at(-1);
+    if (previousSpan) previousSpan.charEnd = paragraph.text.length;
+  } else {
+    paragraph.text = `${paragraph.text} `;
+  }
   const charStart = paragraph.text.length;
   paragraph.text += line.text;
   paragraph.spans.push(toSourceSpan(line, page, charStart, paragraph.text.length));
+  paragraph.pageEnd = page.pageNumber;
+}
+
+/** A sentence left open at the bottom of a page and picked up in lower case continues there. */
+function continuesOnNextPage(paragraph: ParsedBlock, line: TextLine): boolean {
+  return !/[.!?:]["')\]]?$/.test(paragraph.text) && /^[a-z]/.test(line.text);
 }
 
 function createTableBlock(region: TableRegion, page: PdfPageLines): ParsedBlock {
@@ -82,13 +93,24 @@ function startsNewParagraph(previous: TextLine, next: TextLine): boolean {
   return hasFontChange || gap > PARAGRAPH_BREAK_GAP * Math.max(previous.fontSize, next.fontSize);
 }
 
-function buildPageBlocks(page: PdfPageLines, headingLevelOf: HeadingLevelLookup): ParsedBlock[] {
+interface PageBlocks {
+  blocks: ParsedBlock[];
+  /** The paragraph still open when the page ended, which the next page may continue. */
+  openParagraph: ParsedBlock | null;
+}
+
+function buildPageBlocks(
+  page: PdfPageLines,
+  headingLevelOf: HeadingLevelLookup,
+  paragraphFromPreviousPage: ParsedBlock | null,
+): PageBlocks {
   const tableStartingAt = new Map(
     detectTableRegions(page.lines, page.width).map((region) => [region.firstLineIndex, region]),
   );
   const blocks: ParsedBlock[] = [];
   let paragraph: ParsedBlock | null = null;
   let previousLine: TextLine | null = null;
+  let carriedParagraph = paragraphFromPreviousPage;
 
   for (let index = 0; index < page.lines.length; index += 1) {
     const line = page.lines[index];
@@ -98,11 +120,19 @@ function buildPageBlocks(page: PdfPageLines, headingLevelOf: HeadingLevelLookup)
       blocks.push(createTableBlock(table, page));
       paragraph = null;
       previousLine = null;
+      carriedParagraph = null;
       index += table.lineCount - 1;
       continue;
     }
     const headingLevel = headingLevelOf(line);
-    if (headingLevel !== null) {
+    const continuesCarried =
+      carriedParagraph !== null &&
+      headingLevel === null &&
+      continuesOnNextPage(carriedParagraph, line);
+    if (carriedParagraph && continuesCarried) {
+      appendLineToParagraph(carriedParagraph, line, page);
+      paragraph = carriedParagraph;
+    } else if (headingLevel !== null) {
       blocks.push(createSingleLineBlock(line, page, headingLevel));
       paragraph = null;
     } else if (paragraph && previousLine && !startsNewParagraph(previousLine, line)) {
@@ -111,9 +141,10 @@ function buildPageBlocks(page: PdfPageLines, headingLevelOf: HeadingLevelLookup)
       paragraph = createSingleLineBlock(line, page, null);
       blocks.push(paragraph);
     }
+    carriedParagraph = null;
     previousLine = line;
   }
-  return blocks;
+  return { blocks, openParagraph: paragraph };
 }
 
 /** Turns cleaned lines into headings, paragraphs and Markdown tables, with source positions. */
@@ -121,5 +152,12 @@ export function buildParsedBlocks(
   pages: PdfPageLines[],
   headingLevelOf: HeadingLevelLookup,
 ): ParsedBlock[] {
-  return pages.flatMap((page) => buildPageBlocks(page, headingLevelOf));
+  const blocks: ParsedBlock[] = [];
+  let openParagraph: ParsedBlock | null = null;
+  for (const page of pages) {
+    const pageBlocks = buildPageBlocks(page, headingLevelOf, openParagraph);
+    blocks.push(...pageBlocks.blocks);
+    openParagraph = pageBlocks.openParagraph;
+  }
+  return blocks;
 }
