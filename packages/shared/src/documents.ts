@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ERROR_CODES } from "./errors.js";
-import { isoTimestampSchema } from "./primitives.js";
+import { isoTimestampSchema } from "./iso-timestamp-schema.js";
 
 export const SUPPORTED_MIME_TYPES = [
   "application/pdf",

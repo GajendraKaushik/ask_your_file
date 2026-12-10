@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { answerResultSchema } from "./answers.js";
 import { MAX_CHAT_TITLE_LENGTH } from "./limits.js";
-import { isoTimestampSchema } from "./primitives.js";
+import { isoTimestampSchema } from "./iso-timestamp-schema.js";
 
 export const chatSummarySchema = z.object({
   id: z.uuid(),
