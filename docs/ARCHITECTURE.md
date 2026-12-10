@@ -181,6 +181,7 @@ erDiagram
     uuid user_id FK
     int version_number
     text storage_path
+    bigint byte_size
     text sha256
     text mime_type
     int page_count
@@ -226,7 +227,8 @@ erDiagram
     text role
     text content
     text answer_state
-    uuid_array cited_chunk_ids
+    jsonb answer "AnswerResult snapshot"
+    uuid_array cited_document_ids
     jsonb trace
   }
   USAGE_COUNTERS {
@@ -240,8 +242,9 @@ erDiagram
 Notes
 - `user_id` is **denormalised onto every table**, so each RLS policy is a single indexed equality check (fast, and impossible to get wrong through a join).
 - A partial unique index guarantees **at most one active version per document**: `unique (document_id) where is_active`.
-- `chunks.embedding` uses an HNSW index (`vector_cosine_ops`); `chunks.fts` uses a GIN index.
-- Messages store **chunk IDs, not copied text**, so deleting a document naturally breaks the link and makes redaction simple.
+- Vector search is **exact** over the caller's active chunks (filtered by the indexed `user_id`), not an HNSW index: per-user collections are small, exact search has perfect recall, and filtered HNSW is known to lose results. See D-003. `chunks.fts` uses a GIN index.
+- Messages keep a snapshot of the answer (so old chats render without re-running anything) and the list of `cited_document_ids`. Deleting a document redacts every message whose `cited_document_ids` contains it (GIN-indexed).
+- Users can only **read** versions, chunks, jobs and usage counters. Those rows are written by the worker or by `security definer` functions, so a user cannot plant chunks, flip a version to active or reset a quota.
 
 ---
 
@@ -309,7 +312,7 @@ sequenceDiagram
       C->>L: buildGroundedPrompt → generateStructured (claims + quotes)
       C->>C: verifyQuoteInChunk per claim → dropUnverifiedClaims<br/>detectCanaryLeak → resolveAnswerState
       C-->>W: stream answer + citations + trace
-      C->>DB: persist message (cited_chunk_ids, state, trace)
+      C->>DB: persist message (answer snapshot, cited_document_ids)
     end
   end
 ```
@@ -444,7 +447,7 @@ interface LlmProvider {
 |---|---|---|---|
 | Ingestion volume | Worker in the API process | Run `worker.ts` as its own service; scale replicas (`SKIP LOCKED` already safe) | None |
 | Queue features | Postgres table | pg-boss or a Redis/BullMQ adapter behind `claimNextIngestionJob` | One module |
-| Vector size | pgvector HNSW in Supabase | Larger instance, partition `chunks` by `user_id` hash, or a dedicated vector DB | Retrieval repository only |
+| Vector size | Exact search per user (small collections) | HNSW index once a user has more than ~100k chunks; partition `chunks` by `user_id` hash; or a dedicated vector DB | One migration + retrieval repository |
 | LLM quality / limits | Free chain | Add a paid provider to the chain | One provider file + env |
 | Embedding quality | bge-small (384) | Larger model; re-embed in the background per version | Embed stage + migration |
 | API traffic | 1 Render instance | Stateless API → horizontal replicas | None |
@@ -460,5 +463,5 @@ interface LlmProvider {
 | D3 | Local embeddings + reranker | Free, no rate limits, text stays in-house | More RAM; English-centric |
 | D4 | Quote-verified claims | Users can check every claim; invented sources are blocked | More "not found" answers (by design) |
 | D5 | Postgres job queue | Free, transactional with data, no extra infrastructure | Lower throughput than Redis (fine for v1) |
-| D6 | Store chunk IDs in messages | Deletion naturally invalidates citations | One join to render old answers |
+| D6 | Store answer snapshot + cited document ids in messages | Old chats render instantly; deletion finds every citing message by document id | Redaction must run on delete (CWYD-020) |
 | D7 | No OCR in v1 | Scope and time; detect and explain instead | Scanned PDFs are unsupported |

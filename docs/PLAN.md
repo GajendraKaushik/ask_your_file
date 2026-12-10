@@ -159,7 +159,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-003: Database schema, RLS and storage policies
 `feature/CWYD-003_db_schema_rls` · P0 · 1.5h · deps: 001
 
-**Scope:** migrations in `supabase/migrations/`: tables (`documents`, `document_versions`, `chunks`, `chats`, `messages`, `ingestion_jobs`, `usage_counters`); `user_id default auth.uid()` + FK to `auth.users on delete cascade`; RLS `using` + `with check` on every table; revoke writes on `chunks`/`document_versions` from `authenticated`; private `documents` bucket + folder policy; HNSW and GIN indexes; `fts` generated column; `search_chunks_hybrid()` function (`security invoker`, `auth.uid()` filter, active versions only).
+**Scope:** migrations in `supabase/migrations/`: tables (`documents`, `document_versions`, `chunks`, `chats`, `messages`, `ingestion_jobs`, `usage_counters`); `user_id default auth.uid()` + FK to `auth.users on delete cascade`; RLS `using` + `with check` on every table; revoke writes on `chunks`/`document_versions` from `authenticated`; private `documents` bucket + folder policy; GIN full-text index (exact vector search per user, see D-003); `fts` generated column; `search_chunks_hybrid()` function (`security invoker`, `auth.uid()` filter, active versions only).
 
 **AC**
 - Supabase Security Advisor reports no table without RLS.

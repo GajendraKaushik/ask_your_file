@@ -21,3 +21,23 @@ Short records of design choices: what we chose, why, and what we gave up.
 **Why:** the environment where the scaffold was written had no access to the npm registry.
 
 **Trade-off:** CI (`npm ci`) fails until the lockfile is committed.
+
+---
+
+## D-003 · Exact vector search scoped to the user, no HNSW index (CWYD-003)
+
+**Decision:** `search_chunks_hybrid` computes cosine distance over the caller's active chunks only (narrowed by the `user_id` index) instead of using an approximate HNSW index.
+
+**Why:** a user's collection is at most a few thousand chunks (25 documents), so an exact scan is fast. It also has perfect recall, and approximate indexes combined with a per-user filter are known to miss results.
+
+**Trade-off:** cost grows linearly with one user's chunk count. Revisit when a single user can exceed ~100k chunks.
+
+---
+
+## D-004 · Users can read but not write ingestion-owned rows (CWYD-003)
+
+**Decision:** `authenticated` has only `select` on `document_versions`, `chunks`, `ingestion_jobs` and `usage_counters`. Writes come from the worker (service role) or from `security definer` functions that use `auth.uid()`.
+
+**Why:** with plain owner RLS a user could, through the public API, insert fake chunks into their own index, mark a failed version active or reset their daily quota.
+
+**Trade-off:** each user-triggered write to these tables needs a small database function.
