@@ -63,3 +63,13 @@ The same applies to creating documents: users may only rename (`update (title)`)
 **Why:** nothing calls the API from the browser until the documents UI exists; building the client earlier would leave unused code, which the dead-code rule forbids.
 
 **Trade-off:** none for users; the edge case simply moves to the task that can test it end to end.
+
+---
+
+## D-007 · Uploads are registered first, then stored, then released (CWYD-007)
+
+**Decision:** an upload is a three-step flow run as the user: a `security definer` function checks caps and duplicates and creates the document, a queued version and a job in `awaiting_upload`; the API stores the file at the registered path (the storage policy accepts no other path); then the job is released to `queued`. Jobs left in `awaiting_upload` are recovered by the worker (CWYD-008).
+
+**Why:** quotas, duplicate detection and versioning happen atomically in the database, the storage bucket can't be used to bypass them, and the worker never sees a job whose file isn't there yet.
+
+**Trade-off:** a crash between storing and releasing leaves a job waiting until the worker's recovery pass picks it up.
