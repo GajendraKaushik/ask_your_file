@@ -128,7 +128,7 @@ describe("answerStreamEventSchema", () => {
   });
 
   it("rejects an error event with an unknown code", () => {
-    const event = { type: "error", code: "SOMETHING_ELSE", message: "x" };
+    const event = { type: "error", code: "SOMETHING_ELSE", message: "x", requestId: "req-1" };
     expect(answerStreamEventSchema.safeParse(event).success).toBe(false);
   });
 });

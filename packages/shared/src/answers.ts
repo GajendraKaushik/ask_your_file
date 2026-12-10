@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERROR_CODES } from "./errors.js";
+import { apiErrorSchema } from "./errors.js";
 import { MAX_DOCUMENTS_PER_USER, MAX_QUESTION_LENGTH } from "./limits.js";
 
 export const ANSWER_STATES = ["answered", "partial", "conflicting", "not_found"] as const;
@@ -95,7 +95,7 @@ export const answerStreamEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("stage"), stage: z.enum(ANSWER_STREAM_STAGES) }),
   z.object({ type: z.literal("result"), messageId: z.uuid(), answer: answerResultSchema }),
   z.object({ type: z.literal("reply"), messageId: z.uuid(), text: z.string() }),
-  z.object({ type: z.literal("error"), code: z.enum(ERROR_CODES), message: z.string() }),
+  apiErrorSchema.extend({ type: z.literal("error") }),
 ]);
 
 export type AnswerStreamEvent = z.infer<typeof answerStreamEventSchema>;
