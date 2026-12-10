@@ -6,12 +6,13 @@ export const ANSWER_STATES = ["answered", "partial", "conflicting", "not_found"]
 
 export type AnswerState = (typeof ANSWER_STATES)[number];
 
+/** Page-relative box (0–1 on each axis, origin at the top-left corner) so it scales with zoom. */
 export const highlightBoxSchema = z.object({
   pageNumber: z.number().int().positive(),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().nonnegative(),
-  height: z.number().nonnegative(),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  width: z.number().min(0).max(1),
+  height: z.number().min(0).max(1),
 });
 
 export type HighlightBox = z.infer<typeof highlightBoxSchema>;

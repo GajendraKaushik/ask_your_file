@@ -4,6 +4,7 @@ import {
   answerResultSchema,
   answerStreamEventSchema,
   askQuestionRequestSchema,
+  highlightBoxSchema,
 } from "./answers.js";
 
 const SAMPLE_UUID = "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f";
@@ -84,6 +85,13 @@ describe("answerResultSchema", () => {
   it("accepts an answered result with a verified claim", () => {
     const answer = { state: "answered", summary: "Yes.", claims: [SAMPLE_CLAIM], trace: SAMPLE_TRACE };
     expect(answerResultSchema.safeParse(answer).success).toBe(true);
+  });
+});
+
+describe("highlightBoxSchema", () => {
+  it("rejects coordinates outside the page", () => {
+    const box = { pageNumber: 1, x: 0.2, y: 1.4, width: 0.3, height: 0.05 };
+    expect(highlightBoxSchema.safeParse(box).success).toBe(false);
   });
 });
 
