@@ -4,6 +4,7 @@ import { BYTES_PER_MEGABYTE, MAX_PDF_PAGES, MAX_UPLOAD_BYTES } from "./limits.js
 export const ERROR_CODES = [
   "UNAUTHENTICATED",
   "VALIDATION_FAILED",
+  "PAYLOAD_TOO_LARGE",
   "ROUTE_NOT_FOUND",
   "DOCUMENT_NOT_FOUND",
   "CHAT_NOT_FOUND",
@@ -33,6 +34,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   UNAUTHENTICATED: "Your session has ended. Please sign in again.",
   VALIDATION_FAILED: "Some of the information sent was invalid. Please check it and try again.",
+  PAYLOAD_TOO_LARGE: "That request was too large. Shorten it and try again.",
   ROUTE_NOT_FOUND: "That page or action does not exist.",
   DOCUMENT_NOT_FOUND: "We couldn't find that document. It may have been deleted.",
   CHAT_NOT_FOUND: "We couldn't find that conversation. It may have been deleted.",
