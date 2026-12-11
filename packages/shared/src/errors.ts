@@ -30,6 +30,7 @@ export const ERROR_CODES = [
   "EMBEDDING_MODEL_UNAVAILABLE",
   "NO_READY_DOCUMENTS",
   "AI_BUSY",
+  "LLM_NOT_CONFIGURED",
   "INTERNAL_ERROR",
 ] as const;
 
@@ -77,6 +78,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   NO_READY_DOCUMENTS:
     "Upload a document and wait for it to finish processing before asking questions.",
   AI_BUSY: "The AI service is busy right now. Please try again in a minute.",
+  LLM_NOT_CONFIGURED:
+    "Answers are unavailable because the server has no language model configured. Ask the administrator to add an AI provider key.",
   INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
 };
 

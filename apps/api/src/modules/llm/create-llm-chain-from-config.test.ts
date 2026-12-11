@@ -17,7 +17,7 @@ describe("createLlmChainFromConfig", () => {
     await expect(
       chain.generateStructured({ system: "s", user: "u" }, () => 1),
     ).rejects.toMatchObject({
-      code: "AI_BUSY",
+      code: "LLM_NOT_CONFIGURED",
     });
     expect(fake.calls).toHaveLength(0);
   });

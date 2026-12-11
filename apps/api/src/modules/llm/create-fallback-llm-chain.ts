@@ -1,3 +1,4 @@
+import { AppError } from "../../core/errors/app-error.js";
 import { AiBusyError, DEFAULT_RETRY_AFTER_SECONDS } from "./llm-busy-error.js";
 import { LlmUnavailableError, type LlmProvider, type LlmRequest } from "./llm-provider.js";
 
@@ -77,9 +78,10 @@ async function* streamFromFirstAvailable(
   throw busyError(providers.length, failures);
 }
 
-function busyError(providerCount: number, failures: LlmUnavailableError[]): AiBusyError {
+/** No provider configured is a setup problem, not a busy service, so waiting would not help. */
+function busyError(providerCount: number, failures: LlmUnavailableError[]): AppError {
   if (providerCount === 0)
-    return new AiBusyError(DEFAULT_RETRY_AFTER_SECONDS, "no LLM provider is configured");
+    return new AppError("LLM_NOT_CONFIGURED", { internalDetail: "no LLM provider is configured" });
   const hints = failures
     .map((failure) => failure.retryAfterSeconds)
     .filter((value): value is number => value !== undefined);
