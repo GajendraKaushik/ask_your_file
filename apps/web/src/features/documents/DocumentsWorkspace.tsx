@@ -60,7 +60,7 @@ export function DocumentsWorkspace() {
         showToast(`Deleted “${pendingDelete.title}”.`, "success");
       } else {
         showToast(
-          `“${pendingDelete.title}” was not fully deleted yet. Delete it again to retry.`,
+          `“${pendingDelete.title}” could not be fully deleted. Try again in a moment.`,
           "error",
         );
       }
