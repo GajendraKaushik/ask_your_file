@@ -22,6 +22,11 @@ const JOB: queue.ClaimedIngestionJob = {
 };
 const STALE_AFTER_SECONDS = 600;
 
+/** The poll loop keeps claiming while idle, so wait for a claim after the job's own claim. */
+async function waitForEmptyQueueClaim(claim: typeof queue.claimNextIngestionJob): Promise<void> {
+  await vi.waitFor(() => expect(vi.mocked(claim).mock.calls.length).toBeGreaterThanOrEqual(2));
+}
+
 /** Starts a worker that claims one job, then finds the queue empty, and stops once it has. */
 async function runWorkerOverOneJob(processJob: (job: queue.ClaimedIngestionJob) => Promise<void>) {
   vi.mocked(queue.claimNextIngestionJob).mockResolvedValueOnce(JOB).mockResolvedValue(null);
@@ -32,7 +37,7 @@ async function runWorkerOverOneJob(processJob: (job: queue.ClaimedIngestionJob) 
     pollIntervalMs: 1,
     staleAfterSeconds: STALE_AFTER_SECONDS,
   });
-  await vi.waitFor(() => expect(queue.claimNextIngestionJob).toHaveBeenCalledTimes(2));
+  await waitForEmptyQueueClaim(queue.claimNextIngestionJob);
   await worker.stop();
 }
 
@@ -50,7 +55,7 @@ describe("startIngestionWorker", () => {
     expect(queue.recordIngestionFailure).not.toHaveBeenCalled();
   });
 
-  it("recovers stale jobs before the first claim, so a busy queue still gets recovered", async () => {
+  it("runs stale-job recovery before the first claim of a worker's life", async () => {
     await runWorkerOverOneJob(async () => undefined);
     const recoveryOrder = vi.mocked(queue.recoverStaleIngestionJobs).mock.invocationCallOrder[0];
     const firstClaimOrder = vi.mocked(queue.claimNextIngestionJob).mock.invocationCallOrder[0];
@@ -95,7 +100,7 @@ describe("startIngestionWorker", () => {
       pollIntervalMs: 1,
       staleAfterSeconds: STALE_AFTER_SECONDS,
     });
-    await vi.waitFor(() => expect(queue.claimNextIngestionJob).toHaveBeenCalledTimes(2));
+    await waitForEmptyQueueClaim(queue.claimNextIngestionJob);
     await worker.stop();
   });
 });
