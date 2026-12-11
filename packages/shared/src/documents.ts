@@ -94,7 +94,6 @@ export const uploadDocumentResponseSchema = z.object({
   versionId: z.uuid(),
   versionNumber: z.number().int().positive(),
   status: z.enum(VERSION_STATUSES),
-  likelyPreviousVersionOf: documentLinkSchema.nullable(),
 });
 
 export type UploadDocumentResponse = z.infer<typeof uploadDocumentResponseSchema>;

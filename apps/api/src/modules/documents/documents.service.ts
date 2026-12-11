@@ -98,7 +98,6 @@ export async function uploadDocument(
     versionId: registration.versionId,
     versionNumber: registration.versionNumber,
     status: isReleased ? "queued" : "cancelled",
-    likelyPreviousVersionOf: null,
   };
 }
 
