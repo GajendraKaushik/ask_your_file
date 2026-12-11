@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, email) values ('aaaaaaaa-0000-4000-8000-000000000001', 'q@example.test');
 insert into public.documents (id, user_id, title) values
@@ -99,6 +99,9 @@ select public.record_ingestion_failure(
 select is((select status || ':' || attempts from public.ingestion_jobs
            where id = 'b1000000-0000-4000-8000-000000000001'), 'processing:3',
   'a late failure from an earlier attempt cannot touch the newer claim');
+select is((select status from public.document_versions
+           where id = 'a1000000-0000-4000-8000-000000000001'), 'processing',
+  'a late failure from an earlier attempt leaves the version as the newer claim has it');
 
 select ok(not has_function_privilege('authenticated',
   'public.claim_next_ingestion_job()', 'execute'),

@@ -63,26 +63,34 @@ security invoker
 set search_path = public, pg_temp
 as $$
 begin
+  -- The version changes only for the job row that this attempt's fence matched, so a late
+  -- report from an earlier attempt matches nothing and leaves the newer claim alone.
   if p_retry_after_seconds is not null then
-    update public.ingestion_jobs
-    set status = 'queued',
-        locked_at = null,
-        last_error = left(p_error_detail, 2000),
-        run_after = now() + make_interval(secs => p_retry_after_seconds)
-    where id = p_job_id and status = 'processing' and attempts = p_attempt;
+    with fenced as (
+      update public.ingestion_jobs
+      set status = 'queued',
+          locked_at = null,
+          last_error = left(p_error_detail, 2000),
+          run_after = now() + make_interval(secs => p_retry_after_seconds)
+      where id = p_job_id and status = 'processing' and attempts = p_attempt
+      returning version_id
+    )
     update public.document_versions v set status = 'queued'
-    from public.ingestion_jobs j
-    where j.id = p_job_id and v.id = j.version_id and v.status = 'processing';
+    from fenced f
+    where v.id = f.version_id and v.status = 'processing';
     return;
   end if;
 
-  update public.ingestion_jobs
-  set status = 'failed', locked_at = null, last_error = left(p_error_detail, 2000)
-  where id = p_job_id and status = 'processing' and attempts = p_attempt;
+  with fenced as (
+    update public.ingestion_jobs
+    set status = 'failed', locked_at = null, last_error = left(p_error_detail, 2000)
+    where id = p_job_id and status = 'processing' and attempts = p_attempt
+    returning version_id
+  )
   update public.document_versions v
   set status = 'failed', failure_code = p_failure_code
-  from public.ingestion_jobs j
-  where j.id = p_job_id and v.id = j.version_id and v.status = 'processing';
+  from fenced f
+  where v.id = f.version_id and v.status = 'processing';
 end;
 $$;
 
