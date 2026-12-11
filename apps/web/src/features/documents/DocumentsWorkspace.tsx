@@ -22,6 +22,7 @@ import { ServerStatusBanner } from "./ServerStatusBanner";
 import { UploadDropzone } from "./UploadDropzone";
 import { useDocuments } from "./use-documents";
 import { ERROR_MESSAGES, type DocumentLink } from "@cwyd/shared";
+import { announceUsageChanged } from "../usage/usage-events";
 
 export function DocumentsWorkspace() {
   const { documents, loadError, isSlow, refresh } = useDocuments();
@@ -50,6 +51,7 @@ export function DocumentsWorkspace() {
           : "Uploaded. Processing has started.",
         "success",
       );
+      announceUsageChanged();
       await refresh();
     } catch (error) {
       if (error instanceof SessionExpiredError) return redirectToSignIn();
