@@ -36,7 +36,7 @@ jobs:
       - run: npm ci
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
       - run: supabase start
       - name: Export local Supabase credentials for the isolation suite
         run: |
