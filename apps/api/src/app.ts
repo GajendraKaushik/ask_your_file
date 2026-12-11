@@ -12,6 +12,7 @@ import type { UserScopedDbClientFactory } from "./core/supabase/create-user-scop
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createRequireAuth } from "./modules/auth/require-auth.js";
 import type { AccessTokenVerifier } from "./modules/auth/verify-access-token.js";
+import { createChatHistoryRouter } from "./modules/chat/chat-history.routes.js";
 import { createChatRouter } from "./modules/chat/chat.routes.js";
 import type { LlmChain } from "./modules/llm/create-fallback-llm-chain.js";
 import type { RetrieveEvidence } from "./modules/chat/answer-question.service.js";
@@ -56,6 +57,7 @@ export function buildApp({
   app.use(requireAuth);
   app.use(createAuthRouter());
   app.use(createDocumentsRouter(createUserDbClient));
+  app.use(createChatHistoryRouter(createUserDbClient));
   app.use(
     createChatRouter({
       createUserDbClient,

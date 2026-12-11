@@ -321,4 +321,56 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
     expect(ownResponse.status).toBe(200);
   });
+
+  it("lets the owner manage a chat, and answers 404 to user B for rename, delete and history", async () => {
+    const owner = (method: "get" | "post" | "patch" | "delete", path: string) =>
+      request(buildRealApp())
+        [method](path)
+        .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    const intruder = (method: "get" | "patch" | "delete", path: string) =>
+      request(buildRealApp())
+        [method](path)
+        .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+
+    const created = await owner("post", "/chats");
+    expect(created.status).toBe(201);
+    const chatPath = `/chats/${created.body.id as string}`;
+
+    const renamed = await owner("patch", chatPath).send({ title: "Refund questions" });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.title).toBe("Refund questions");
+
+    const ownList = await owner("get", "/chats");
+    expect(ownList.body.chats.map((chat: { id: string }) => chat.id)).toContain(created.body.id);
+
+    expect((await intruder("patch", chatPath).send({ title: "Hijacked" })).status).toBe(404);
+    expect((await intruder("delete", chatPath)).status).toBe(404);
+    const intruderHistory = await intruder("get", `${chatPath}/messages`);
+    expect(intruderHistory.status).toBe(404);
+    expect(intruderHistory.body.code).toBe("CHAT_NOT_FOUND");
+    const intruderList = await intruder("get", "/chats");
+    expect(intruderList.body.chats.map((chat: { id: string }) => chat.id)).not.toContain(
+      created.body.id,
+    );
+
+    expect((await owner("get", `${chatPath}/messages`)).body.messages).toEqual([]);
+    expect((await owner("delete", chatPath)).status).toBe(204);
+    expect((await owner("get", `${chatPath}/messages`)).status).toBe(404);
+  });
+
+  it("answers 404 for a malformed chat id and 400 for an empty rename", async () => {
+    const malformed = await request(buildRealApp())
+      .get("/chats/not-a-uuid/messages")
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    expect(malformed.status).toBe(404);
+
+    const created = await request(buildRealApp())
+      .post("/chats")
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    const emptyRename = await request(buildRealApp())
+      .patch(`/chats/${created.body.id as string}`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`)
+      .send({ title: "   " });
+    expect(emptyRename.status).toBe(400);
+  });
 });
