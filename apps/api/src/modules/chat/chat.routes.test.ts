@@ -7,6 +7,9 @@ import { TEST_USER_ID } from "../../testing/build-test-app.js";
 import type { ChatStore } from "./chat-store.js";
 import { createChatRouter } from "./chat.routes.js";
 import { createFallbackLlmChain } from "../llm/create-fallback-llm-chain.js";
+import * as usage from "../usage/usage.repository.js";
+
+vi.mock("../usage/usage.repository.js");
 
 const CHAT_ID = "e1000000-0000-4000-8000-000000000001";
 
@@ -76,5 +79,24 @@ describe("POST /chats/:chatId/messages", () => {
       .send({ question: "   " });
     expect(response.status).toBe(400);
     expect(response.body).toEqual({ code: "VALIDATION_FAILED" });
+  });
+});
+
+describe("POST /chats/:chatId/messages daily question limit", () => {
+  it("returns 429 for a document question once today's limit is reached", async () => {
+    vi.mocked(usage.consumeUserQuota).mockRejectedValue(new AppError("QUOTA_EXCEEDED"));
+    const response = await request(appWith(storeWith({ id: CHAT_ID, title: "New chat" })))
+      .post(`/chats/${CHAT_ID}/messages`)
+      .send({ question: "What is the refund window?" });
+    expect(response.status).toBe(429);
+    expect(response.body).toEqual({ code: "QUOTA_EXCEEDED" });
+  });
+
+  it("does not count a greeting against the limit", async () => {
+    vi.mocked(usage.consumeUserQuota).mockClear();
+    await request(appWith(storeWith({ id: CHAT_ID, title: "New chat" })))
+      .post(`/chats/${CHAT_ID}/messages`)
+      .send({ question: "hello" });
+    expect(usage.consumeUserQuota).not.toHaveBeenCalled();
   });
 });

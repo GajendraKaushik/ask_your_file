@@ -19,6 +19,7 @@ import type { LlmChain } from "./modules/llm/create-fallback-llm-chain.js";
 import type { RetrieveEvidence } from "./modules/chat/answer-question.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createVersionsRouter } from "./modules/versions/versions.routes.js";
+import { createUsageRouter } from "./modules/usage/usage.routes.js";
 
 const JSON_BODY_LIMIT = "32kb";
 
@@ -60,6 +61,7 @@ export function buildApp({
   app.use(createAuthRouter());
   app.use(createDocumentsRouter(createUserDbClient, logger));
   app.use(createVersionsRouter(createUserDbClient));
+  app.use(createUsageRouter(createUserDbClient));
   app.use(createChatHistoryRouter(createUserDbClient));
   app.use(createAccountRouter(config, logger));
   app.use(

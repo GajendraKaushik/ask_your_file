@@ -16,6 +16,8 @@ import {
   type RetrieveEvidence,
 } from "./answer-question.service.js";
 import { parseChatId } from "./parse-chat-id.js";
+import { classifyMessageIntent } from "./classify-message-intent.js";
+import { consumeUserQuota } from "../usage/usage.repository.js";
 import { createChatStore, type ChatStore } from "./chat-store.js";
 import type { LlmChain } from "../llm/create-fallback-llm-chain.js";
 
@@ -43,6 +45,9 @@ export function createChatRouter(options: ChatRouterOptions): Router {
     const db = options.createUserDbClient(getAuthContext(request).accessToken);
     const store = createStore(db);
     if (!(await store.findChat(chatId))) throw new AppError("CHAT_NOT_FOUND");
+    if (classifyMessageIntent(body.data.question) === "document_question") {
+      await consumeUserQuota(db, "question");
+    }
 
     const abort = new AbortController();
     response.on("close", () => {

@@ -37,6 +37,7 @@ import { buildVersionLinks } from "../versions/version-links.js";
 import { toDocumentSummary, type DocumentSummaryBase } from "./to-document-summary.js";
 import { toDocumentTitle } from "./to-document-title.js";
 import { validateUploadedFile } from "./upload-validation.js";
+import { consumeUserQuota } from "../usage/usage.repository.js";
 
 interface DocumentUpload {
   fileBuffer: Buffer;
@@ -74,6 +75,7 @@ export async function uploadDocument(
     upload.fileBuffer,
     upload.fileName,
   );
+  await consumeUserQuota(db, "upload");
   if (upload.replaceDocumentId) await requireReplaceableDocument(db, upload.replaceDocumentId);
   const registration = await registerDocumentUpload(db, {
     title: toDocumentTitle(upload.title ?? upload.fileName),
