@@ -6,6 +6,9 @@ import { Document, Page, pdfjs } from "react-pdf";
 import { Button } from "../../components/ui/Button";
 import { pagesWithOtherBoxes, toHighlightStyle } from "./project-highlight-boxes";
 
+/** The whole file is fetched once, so the signed link is not needed again after the document has opened. */
+const DOWNLOAD_WHOLE_FILE = { disableRange: true, disableStream: true };
+
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
@@ -48,6 +51,7 @@ export function PdfSourceViewer({
     <div ref={containerRef} className="flex flex-col gap-3">
       <Document
         file={url}
+        options={DOWNLOAD_WHOLE_FILE}
         onLoadSuccess={({ numPages }) => setPageCount(numPages)}
         onLoadError={onLoadFailed}
         onSourceError={onLoadFailed}

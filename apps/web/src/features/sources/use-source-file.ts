@@ -1,13 +1,10 @@
 "use client";
 
 import type { DocumentFileUrlResponse } from "@cwyd/shared";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
 import { redirectToSignIn } from "../../lib/api/api-request";
 import { getDocumentFileUrl } from "../documents/documents-api";
-
-/** Links last 60 seconds. A new one is requested this long after the last, so the viewer never reads an expired link. */
-const REFRESH_AFTER_MS = 50_000;
 
 interface SourceFileState {
   file: DocumentFileUrlResponse | null;
@@ -15,6 +12,10 @@ interface SourceFileState {
   reload: () => void;
 }
 
+/**
+ * A short-lived link to the cited version. The viewer downloads the file once, so the link is needed
+ * only when a source opens; reloading asks for a new one.
+ */
 export function useSourceFile(documentId: string, versionNumber: number): SourceFileState {
   const [file, setFile] = useState<DocumentFileUrlResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,30 +23,21 @@ export function useSourceFile(documentId: string, versionNumber: number): Source
 
   useEffect(() => {
     let isCancelled = false;
-    let refreshTimer: number | undefined;
-
-    async function load() {
-      try {
-        const next = await getDocumentFileUrl(documentId, versionNumber);
-        if (isCancelled) return;
-        setFile(next);
-        setError(null);
-        refreshTimer = window.setTimeout(() => void load(), REFRESH_AFTER_MS);
-      } catch (loadError) {
+    setFile(null);
+    setError(null);
+    getDocumentFileUrl(documentId, versionNumber)
+      .then((next) => {
+        if (!isCancelled) setFile(next);
+      })
+      .catch((loadError: unknown) => {
         if (isCancelled) return;
         if (loadError instanceof SessionExpiredError) return redirectToSignIn();
-        setFile(null);
         setError(messageForError(loadError));
-      }
-    }
-
-    void load();
+      });
     return () => {
       isCancelled = true;
-      window.clearTimeout(refreshTimer);
     };
   }, [documentId, versionNumber, reloadCount]);
 
-  const reload = useCallback(() => setReloadCount((count) => count + 1), []);
-  return { file, error, reload };
+  return { file, error, reload: () => setReloadCount((count) => count + 1) };
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Button } from "./Button";
+import { useModalFocus } from "./use-modal-focus";
 
 interface ConfirmDialogProps {
   heading: string;
@@ -14,10 +15,7 @@ interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-/**
- * Asks before a destructive action. Focus starts on Cancel so Enter never confirms by accident, Tab
- * stays inside the dialog, and focus returns to the control that opened it when the dialog closes.
- */
+/** Asks before a destructive action. Focus starts on Cancel so Enter never confirms by accident. */
 export function ConfirmDialog({
   heading,
   description,
@@ -29,24 +27,12 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const openerElement = document.activeElement;
-    cancelRef.current?.focus();
-    return () => {
-      if (openerElement instanceof HTMLElement && openerElement.isConnected) openerElement.focus();
-      else if (fallbackFocusId) document.getElementById(fallbackFocusId)?.focus();
-    };
-  }, [fallbackFocusId]);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isBusy) onCancel();
-      if (event.key === "Tab") keepFocusInside(event, dialogRef.current);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isBusy, onCancel]);
+  useModalFocus(dialogRef, {
+    initialFocus: cancelRef,
+    fallbackFocusId,
+    canEscape: !isBusy,
+    onEscape: onCancel,
+  });
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
@@ -80,22 +66,4 @@ export function ConfirmDialog({
       </div>
     </div>
   );
-}
-
-/** Wraps Tab and Shift+Tab between the dialog's first and last enabled buttons. */
-function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement | null): void {
-  const buttons = Array.from(
-    dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
-  );
-  const first = buttons.at(0);
-  const last = buttons.at(-1);
-  if (!first || !last) return;
-  const isOutside = !dialog?.contains(document.activeElement);
-  if (event.shiftKey && (document.activeElement === first || isOutside)) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && (document.activeElement === last || isOutside)) {
-    event.preventDefault();
-    first.focus();
-  }
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import type { VerifiedClaim } from "@cwyd/shared";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
+import { useModalFocus } from "../../components/ui/use-modal-focus";
 import { PdfSourceViewer } from "./PdfSourceViewer";
-import { QuoteOnlyViewer } from "./QuoteOnlyViewer";
+import { PreviewUnavailableNote } from "./PreviewUnavailableNote";
 import { useSourceFile } from "./use-source-file";
 
 interface SourceDrawerProps {
@@ -12,24 +13,23 @@ interface SourceDrawerProps {
   onClose: () => void;
 }
 
-/** Opens the document a claim cites, at the cited page, with the verified quote highlighted. */
+/**
+ * Shows the verified passage at once, and below it the cited page of the document when the file can be
+ * drawn. A problem loading the file never hides the passage.
+ */
 export function SourceDrawer({ claim, onClose }: SourceDrawerProps) {
   const { file, error, reload } = useSourceFile(claim.documentId, claim.versionNumber);
   const [loadFailed, setLoadFailed] = useState(false);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useModalFocus(dialogRef, { initialFocus: closeRef, canEscape: true, onEscape: onClose });
 
   const isPdf = file?.mimeType === "application/pdf";
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 md:items-stretch md:justify-end">
       <aside
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="source-title"
@@ -42,10 +42,19 @@ export function SourceDrawer({ claim, onClose }: SourceDrawerProps) {
           >
             {claim.documentTitle} · version {claim.versionNumber} · page {claim.pageNumber}
           </h2>
-          <Button variant="ghost" onClick={onClose} aria-label="Close source" className="px-2">
+          <Button
+            ref={closeRef}
+            variant="ghost"
+            onClick={onClose}
+            aria-label="Close source"
+            className="px-2"
+          >
             ✕
           </Button>
         </div>
+        <blockquote className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm whitespace-pre-wrap text-slate-900">
+          {claim.quote}
+        </blockquote>
         {error && (
           <p
             role="alert"
@@ -56,7 +65,7 @@ export function SourceDrawer({ claim, onClose }: SourceDrawerProps) {
         )}
         {!file && !error && (
           <p role="status" className="text-sm text-slate-600">
-            Opening the source…
+            Opening the page…
           </p>
         )}
         {file && isPdf && !loadFailed && (
@@ -83,7 +92,7 @@ export function SourceDrawer({ claim, onClose }: SourceDrawerProps) {
             </Button>
           </div>
         )}
-        {file && !isPdf && <QuoteOnlyViewer claim={claim} />}
+        {file && !isPdf && <PreviewUnavailableNote />}
       </aside>
     </div>
   );
