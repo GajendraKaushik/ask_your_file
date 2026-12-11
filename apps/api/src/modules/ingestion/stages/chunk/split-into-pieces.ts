@@ -1,4 +1,4 @@
-import { sliceLocatedText, type LocatedText } from "./located-text.js";
+import { sliceLocatedText, trimLocatedText, type LocatedText } from "./located-text.js";
 
 const SENTENCE_END = /[.!?]["')\]]?\s+/g;
 
@@ -34,11 +34,4 @@ export function splitIntoPieces(source: LocatedText, maxCharacters: number): Loc
     start = end;
   }
   return pieces.map((piece) => trimLocatedText(piece)).filter((piece) => piece.text.length > 0);
-}
-
-/** Removes surrounding whitespace while keeping span offsets aligned with the text. */
-export function trimLocatedText(source: LocatedText): LocatedText {
-  const leading = source.text.length - source.text.trimStart().length;
-  const trimmedLength = source.text.trim().length;
-  return sliceLocatedText(source, leading, leading + trimmedLength);
 }

@@ -32,3 +32,10 @@ export function joinLocatedTexts(parts: LocatedText[], separator: string): Locat
   }
   return { text, spans };
 }
+
+/** Removes surrounding whitespace while keeping span offsets aligned with the text. */
+export function trimLocatedText(source: LocatedText): LocatedText {
+  const leading = source.text.length - source.text.trimStart().length;
+  const trimmedLength = source.text.trim().length;
+  return sliceLocatedText(source, leading, leading + trimmedLength);
+}
