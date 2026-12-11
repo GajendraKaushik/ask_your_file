@@ -36,18 +36,35 @@ function createDbServing(storedBytes: Buffer | null) {
 
 describe("fetchVerifiedDocumentFile", () => {
   it("returns the file when it matches the registration", async () => {
-    expect(await fetchVerifiedDocumentFile(createDbServing(FILE), createJob())).toEqual(FILE);
+    expect(await fetchVerifiedDocumentFile(createJob(), { db: createDbServing(FILE) })).toEqual(FILE);
   });
 
-  it("refuses for good a file swapped after registration", async () => {
-    const swapped = Buffer.from("different contents, same length!");
+  it("refuses for good a file whose size changed after registration", async () => {
+    const larger = Buffer.concat([FILE, Buffer.from(" with more bytes")]);
     await expect(
-      fetchVerifiedDocumentFile(createDbServing(swapped), createJob({ byteSize: swapped.length })),
+      fetchVerifiedDocumentFile(createJob(), { db: createDbServing(larger) }),
+    ).rejects.toMatchObject({ code: "INGESTION_FAILED", isPermanent: true });
+  });
+
+  it("refuses for good a file with different contents after registration", async () => {
+    const swapped = Buffer.from("different contents of another length");
+    await expect(
+      fetchVerifiedDocumentFile(createJob({ byteSize: swapped.length }), {
+        db: createDbServing(swapped),
+      }),
+    ).rejects.toMatchObject({ code: "INGESTION_FAILED", isPermanent: true });
+  });
+
+  it("refuses a storage path outside the job's own user folder", async () => {
+    await expect(
+      fetchVerifiedDocumentFile(createJob({ storagePath: "user-2/document-1/v1.txt" }), {
+        db: createDbServing(FILE),
+      }),
     ).rejects.toMatchObject({ code: "INGESTION_FAILED", isPermanent: true });
   });
 
   it("treats a failed download as worth retrying", async () => {
-    await expect(fetchVerifiedDocumentFile(createDbServing(null), createJob())).rejects.toMatchObject({
+    await expect(fetchVerifiedDocumentFile(createJob(), { db: createDbServing(null) })).rejects.toMatchObject({
       code: "INGESTION_FAILED",
       isPermanent: false,
     });
