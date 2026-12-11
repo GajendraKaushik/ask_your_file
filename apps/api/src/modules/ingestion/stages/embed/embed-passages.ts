@@ -1,7 +1,8 @@
-import { normalizeVector } from "./normalize-vector.js";
+import { normalizeVector } from "../../../../core/models/normalize-vector.js";
+import type { TextEmbedder } from "../../../../core/models/embedding-model.js";
 
 /** Turns each text into a vector, in the order given. */
-export type PassageEmbedder = (texts: string[]) => Promise<number[][]>;
+export type PassageEmbedder = TextEmbedder;
 
 /** Passages per model call: larger batches use more memory than they save time. */
 export const EMBEDDING_BATCH_SIZE = 32;

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TrustReport } from "@cwyd/shared";
 import { ClaimLostError } from "../claim-lost-error.js";
-import { throwIfDatabaseFailed } from "../throw-if-database-failed.js";
+import { throwIfDatabaseFailed } from "../../../core/supabase/throw-if-database-failed.js";
 import type { ChunkRow } from "./build-chunk-rows.js";
 
 /** Rows per call: keeps each request well inside the API's body limits. */
