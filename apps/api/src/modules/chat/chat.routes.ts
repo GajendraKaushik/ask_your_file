@@ -7,7 +7,6 @@ import {
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Router, type Response } from "express";
 import type { Logger } from "pino";
-import { z } from "zod";
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
@@ -16,10 +15,9 @@ import {
   type AnsweringDependencies,
   type RetrieveEvidence,
 } from "./answer-question.service.js";
+import { parseChatId } from "./chat-id.js";
 import { createChatStore, type ChatStore } from "./chat-store.js";
 import type { LlmChain } from "../llm/create-fallback-llm-chain.js";
-
-const chatIdSchema = z.uuid();
 
 interface ChatRouterOptions {
   createUserDbClient: UserScopedDbClientFactory;
@@ -27,13 +25,6 @@ interface ChatRouterOptions {
   chain: LlmChain;
   retrieve: RetrieveEvidence;
   logger: Pick<Logger, "warn">;
-}
-
-/** Ids that aren't UUIDs can't exist, so they are reported as "not found", never as 400. */
-function parseChatId(rawChatId: string): string {
-  const parsed = chatIdSchema.safeParse(rawChatId);
-  if (!parsed.success) throw new AppError("CHAT_NOT_FOUND");
-  return parsed.data;
 }
 
 /**
