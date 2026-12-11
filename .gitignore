@@ -24,6 +24,7 @@ models-cache/
 # Local-only review workflow (not part of the submission)
 docs/CODE_REVIEW.md
 docs/reviews/
+docs/notes/
 .claude/agents/
 .claude/commands/
 .claude/settings.local.json
