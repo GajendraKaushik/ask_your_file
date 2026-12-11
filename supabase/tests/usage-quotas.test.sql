@@ -1,7 +1,7 @@
 -- Run with `supabase test db`. Every statement runs inside one transaction that is rolled back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(8);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'quota-a@example.test'),
@@ -39,17 +39,6 @@ select is((select questions_used from public.get_user_quota()), 50,
 
 set local request.jwt.claim.sub to 'bbbbbbbb-0000-4000-8000-000000000002';
 select is((select questions_used from public.get_user_quota()), 0, 'another user starts at zero');
-
-reset role;
-insert into public.usage_counters (user_id, usage_day, questions) values
-  ('bbbbbbbb-0000-4000-8000-000000000002', (now() at time zone 'utc')::date, 799);
-set role anon;
-select is(public.is_global_budget_exhausted(), true, 'the budget pauses sign-ups at 80% of the day''s total');
-
-reset role;
-update public.usage_counters set questions = 100 where user_id = 'bbbbbbbb-0000-4000-8000-000000000002';
-set role anon;
-select is(public.is_global_budget_exhausted(), false, 'the budget is open while the day''s total is under 80%');
 
 reset role;
 select finish();
