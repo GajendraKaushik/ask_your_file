@@ -34,6 +34,7 @@ describe("loadConfig", () => {
     const config = loadConfig({
       SUPABASE_URL: TEST_ENVIRONMENT.SUPABASE_URL,
       SUPABASE_PUBLISHABLE_KEY: TEST_ENVIRONMENT.SUPABASE_PUBLISHABLE_KEY,
+      SUPABASE_SECRET_KEY: TEST_ENVIRONMENT.SUPABASE_SECRET_KEY,
       WEB_ORIGINS: "http://localhost:3000",
     });
     expect(config.PORT).toBe(4000);

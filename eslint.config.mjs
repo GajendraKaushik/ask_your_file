@@ -78,6 +78,24 @@ export default tseslint.config(
     },
   },
   {
+    files: ["apps/api/src/**/*.ts"],
+    ignores: ["apps/api/src/modules/ingestion/worker/**", "apps/api/src/modules/account/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["**/create-service-db-client.js"],
+              message:
+                "The service-role client bypasses RLS. Only the ingestion worker and account deletion may import it.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["apps/web/src/**/*.{ts,tsx}"],
     plugins: { "react-hooks": reactHooks },
     rules: {

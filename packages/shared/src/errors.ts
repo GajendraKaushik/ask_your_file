@@ -24,6 +24,7 @@ export const ERROR_CODES = [
   "PDF_TOO_MANY_PAGES",
   "DOCUMENT_HAS_NO_TEXT",
   "INGESTION_FAILED",
+  "EMBEDDING_MODEL_UNAVAILABLE",
   "NO_READY_DOCUMENTS",
   "AI_BUSY",
   "INTERNAL_ERROR",
@@ -63,6 +64,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   PDF_TOO_MANY_PAGES: `This PDF has more than ${MAX_PDF_PAGES} pages. Split it into smaller files.`,
   DOCUMENT_HAS_NO_TEXT: "We couldn't find any readable text in this document.",
   INGESTION_FAILED: "Something went wrong while processing this document. Try uploading it again.",
+  EMBEDDING_MODEL_UNAVAILABLE:
+    "The search model couldn't be loaded, so this document couldn't be processed. Try uploading it again later.",
   NO_READY_DOCUMENTS:
     "Upload a document and wait for it to finish processing before asking questions.",
   AI_BUSY: "The AI service is busy right now. Please try again in a minute.",
