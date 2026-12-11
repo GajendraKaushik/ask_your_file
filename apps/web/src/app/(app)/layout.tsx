@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
+import { QuotaStatus } from "../../features/usage/QuotaStatus";
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
@@ -24,6 +25,7 @@ export default async function SignedInLayout({ children }: { children: ReactNode
           </nav>
         </div>
         <div className="flex items-center gap-3">
+          <QuotaStatus />
           <span className="hidden text-sm text-slate-600 sm:inline">{data.user.email}</span>
           <SignOutButton />
         </div>
