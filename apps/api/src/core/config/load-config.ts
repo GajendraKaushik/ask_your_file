@@ -15,6 +15,12 @@ const commaSeparatedOriginsSchema = z
   )
   .pipe(z.array(webOriginSchema).min(1));
 
+/** An empty value in .env means the key is not set, so that provider is skipped. */
+const optionalSecretSchema = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+
 const configSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
@@ -24,6 +30,16 @@ const configSchema = z.object({
   SUPABASE_URL: z.url({ protocol: /^https?$/ }).transform((value) => value.replace(/\/+$/, "")),
   SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
+  GEMINI_API_KEY: optionalSecretSchema,
+  GEMINI_FLASH_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_FLASH_LITE_MODEL: z.string().min(1).default("gemini-2.5-flash-lite"),
+  OPENAI_COMPATIBLE_API_KEY: optionalSecretSchema,
+  OPENAI_COMPATIBLE_BASE_URL: z
+    .url({ protocol: /^https$/ })
+    .transform((value) => value.replace(/\/+$/, ""))
+    .default("https://api.groq.com/openai/v1"),
+  OPENAI_COMPATIBLE_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
+  LLM_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

@@ -154,3 +154,11 @@ The embedding and reranking models load on first use through `core/models`, with
 **Measured:** on one check with the real models, a relevant passage scored +3.9 and an unrelated one -11.2, so the thresholds sit in a clear gap for that pair. This is one pair, not a measurement; the eval report is the evidence.
 
 **Trade-off:** the model ids and thresholds are fixed in code, not environment configuration, so changing them needs a commit. The models are downloaded from Hugging Face on first use, so a cold start can be slow on a free server; the worker and the API each keep their own copy in memory. Thresholds in `retrieval-settings.ts` are the place to tune; the PLAN's "config" is met by that one file.
+
+## D-016 · LLM calls share one timeout and fall back only before output (CWYD-015)
+
+**Decision:** every provider call has one timeout (`LLM_REQUEST_TIMEOUT_MS`, default 20 s) covering the whole call, including a stream from start to finish. Providers are tried in a fixed order: Gemini Flash, Gemini Flash-Lite, then the OpenAI-compatible free endpoint. A provider without a key is skipped. Rate limits, timeouts, server errors, rejected keys and unusable JSON fall through to the next provider. Streams fall back only before the first chunk. When everything fails, the client gets `AI_BUSY` with the shortest retry-after hint. Malformed JSON gets one repair retry from the same provider before it is skipped.
+
+**Why:** a fixed order with a single timeout is simple to reason about on free tiers. Falling back after the first streamed chunk would show the user two different answers, so the stream either completes on one provider or fails.
+
+**Trade-off:** a healthy answer that takes longer than 20 s is cut off, and nothing is retried after the first chunk. Free-tier answers are short, so the limit is generous. If the evaluation shows long answers being cut off, the timeout becomes an idle timeout between chunks instead; that change is a config and small code change, not a design change.
