@@ -74,7 +74,8 @@ export function DocumentDrawer({
               ref={replaceInputRef}
               type="file"
               className="sr-only"
-              aria-label={`Replace ${document.title} with a new version`}
+              aria-hidden="true"
+              tabIndex={-1}
               accept=".pdf,.docx,.txt,.md,.markdown"
               onChange={(event) => {
                 const file = event.target.files?.item(0);

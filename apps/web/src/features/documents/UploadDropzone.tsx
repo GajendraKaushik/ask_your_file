@@ -37,7 +37,8 @@ export function UploadDropzone({ disabled, progress, onFileChosen }: UploadDropz
         ref={inputRef}
         type="file"
         className="sr-only"
-        aria-label="Choose a document to upload"
+        aria-hidden="true"
+        tabIndex={-1}
         accept=".pdf,.docx,.txt,.md,.markdown"
         disabled={disabled}
         onChange={(event) => {
