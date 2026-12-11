@@ -32,7 +32,8 @@ export function DocumentDrawer({
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const version = document.latestVersion;
   const isFailed = version.status === "failed";
-  const canReplace = version.status === "ready" || isFailed;
+  const isNotSearched = version.status === "ready" && document.activeVersion === null;
+  const canReplace = (version.status === "ready" && !isNotSearched) || isFailed;
   const likelyPrevious = document.likelyPreviousDocument;
   const replacedId = document.replacedDocument?.documentId ?? null;
   const showsChanges = replacedId !== null || version.versionNumber > 1;
@@ -75,7 +76,7 @@ export function DocumentDrawer({
           {describeFailure(version)}
         </p>
       )}
-      {version.status === "ready" && document.activeVersion === null && (
+      {isNotSearched && (
         <p role="status" className="text-sm text-slate-600">
           This document is not searched, because a newer document replaced it.
         </p>

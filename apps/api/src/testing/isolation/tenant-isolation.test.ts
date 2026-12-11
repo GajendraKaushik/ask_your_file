@@ -632,6 +632,29 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(replacedAgain.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
   });
 
+  it("refuses a new version of a document that a newer one replaced, so it cannot become searchable again", async () => {
+    const owner = await disposableTenant("version-reupload");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+    await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older })
+      .expect(204);
+
+    const response = await request(app)
+      .post("/documents")
+      .set("Authorization", auth)
+      .field("replaceDocumentId", older)
+      .attach("file", Buffer.from("a new refund policy"), "refund-policy.txt");
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+  });
+
   it("answers 404 when user B reads changes or decides on user A's document", async () => {
     const app = buildRealApp();
     const intruder = `Bearer ${fixture.tenantB.accessToken}`;

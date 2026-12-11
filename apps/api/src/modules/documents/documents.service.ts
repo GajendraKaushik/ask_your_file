@@ -74,6 +74,7 @@ export async function uploadDocument(
     upload.fileBuffer,
     upload.fileName,
   );
+  if (upload.replaceDocumentId) await requireReplaceableDocument(db, upload.replaceDocumentId);
   const registration = await registerDocumentUpload(db, {
     title: toDocumentTitle(upload.title ?? upload.fileName),
     sha256: computeSha256(upload.fileBuffer),
@@ -99,6 +100,12 @@ export async function uploadDocument(
     status: isReleased ? "queued" : "cancelled",
     likelyPreviousVersionOf: null,
   };
+}
+
+/** A document that a newer one replaced stays replaced: a new version would make it searchable again. */
+async function requireReplaceableDocument(db: SupabaseClient, documentId: string): Promise<void> {
+  const row = await findDocumentRow(db, documentId);
+  if (row?.superseded_by_document_id) throw new AppError("DOCUMENT_NOT_REPLACEABLE");
 }
 
 export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary[]> {
