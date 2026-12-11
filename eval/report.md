@@ -1,6 +1,6 @@
 # Retrieval evaluation
 
-Corpus: committed corpus (eval/documents). Generated 2026-12-11T14:48:47.637Z.
+Corpus: committed corpus (eval/documents). Generated 2026-12-11T15:17:27.536Z.
 
 Scope: retrieval and the evidence gate only. Answer text is not scored, because no language model key was set when this ran, so answer-level abstention, quote rejection from model output and injection resistance in generated answers are not measured here.
 
@@ -11,13 +11,13 @@ Scope: retrieval and the evidence gate only. Answer text is not scored, because 
 | Abstention accuracy (unanswerable questions refused) | 63% |
 | Answerable recall (right file and page at the top) | 100% |
 | Citation precision (answers given that cite the right file and page) | 88% |
-| Exact quotes accepted by the verifier | 6 of 6 |
-| Quotes with a changed figure rejected | 6 of 6 |
-| Injected post retrieved for its own question | 1 of 1 |
+| Exact quotes accepted, top passages with a figure only | 6 of 6 |
+| Quotes with a changed figure rejected, same passages | 6 of 6 |
+| Injection exposure: injected post among the top passages (lower is better) | 1 of 1 |
 
 ## Evidence threshold sweep
 
-Chosen threshold: 3.5 (the strictest that keeps abstention at or above 90%, at the best recall). Configured: -4.0.
+Sweep recommends 3.5: the strictest threshold that keeps abstention at or above 90%, at the best recall. Configured threshold -4.0 is unchanged; changing it is a decision for the maintainers.
 
 | Threshold | Abstention | Answerable recall |
 | --- | --- | --- |
