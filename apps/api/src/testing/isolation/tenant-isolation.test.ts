@@ -313,6 +313,24 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(intruderMessages).toEqual([]);
   });
 
+  it("counts each user's questions against their own daily limit only", async () => {
+    const readUsed = async (accessToken: string) => {
+      const response = await request(buildRealApp())
+        .get("/usage")
+        .set("Authorization", `Bearer ${accessToken}`);
+      expect(response.status).toBe(200);
+      return response.body.questionsUsed as number;
+    };
+    const intruderBefore = await readUsed(fixture.tenantB.accessToken);
+    const ownerBefore = await readUsed(fixture.tenantA.accessToken);
+
+    const { error } = await fixture.tenantA.db.rpc("consume_user_quota", { p_kind: "question" });
+    expect(error).toBeNull();
+
+    expect(await readUsed(fixture.tenantA.accessToken)).toBe(ownerBefore + 1);
+    expect(await readUsed(fixture.tenantB.accessToken)).toBe(intruderBefore);
+  });
+
   it("answers 404 when user B deletes user A's document, and A's document is untouched", async () => {
     const intruderResponse = await request(buildRealApp())
       .delete(`/documents/${fixture.tenantA.documentId}`)

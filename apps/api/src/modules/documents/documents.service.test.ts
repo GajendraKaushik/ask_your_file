@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "../../core/errors/app-error.js";
 import * as repository from "./documents.repository.js";
 import { uploadDocument } from "./documents.service.js";
+import * as usage from "../usage/usage.repository.js";
 
 vi.mock("./documents.repository.js");
+vi.mock("../usage/usage.repository.js");
 
 const db = {} as SupabaseClient;
 const PDF_BYTES = Buffer.from("%PDF-1.7\n%%EOF\n");
@@ -18,6 +20,7 @@ const REGISTRATION = {
 describe("uploadDocument", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(usage.consumeUserQuota).mockResolvedValue();
     vi.mocked(repository.registerDocumentUpload).mockResolvedValue(REGISTRATION);
     vi.mocked(repository.storeDocumentFile).mockResolvedValue();
     vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue(true);
@@ -110,6 +113,19 @@ describe("uploadDocument", () => {
         replaceDocumentId: undefined,
       }),
     ).rejects.toMatchObject({ code: "EMPTY_FILE" });
+    expect(repository.registerDocumentUpload).not.toHaveBeenCalled();
+  });
+
+  it("refuses the upload before registering it when today's upload limit is reached", async () => {
+    vi.mocked(usage.consumeUserQuota).mockRejectedValue(new AppError("QUOTA_EXCEEDED"));
+    await expect(
+      uploadDocument(db, {
+        fileBuffer: PDF_BYTES,
+        fileName: "a.pdf",
+        title: undefined,
+        replaceDocumentId: undefined,
+      }),
+    ).rejects.toMatchObject({ code: "QUOTA_EXCEEDED" });
     expect(repository.registerDocumentUpload).not.toHaveBeenCalled();
   });
 });
