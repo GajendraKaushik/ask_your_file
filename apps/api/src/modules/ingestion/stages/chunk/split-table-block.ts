@@ -1,73 +1,84 @@
+import { computeLineRanges } from "../../line-ranges.js";
 import type { ParsedBlock, SourceSpan } from "../../parsed-document.js";
-import { renderTableAsMarkdown } from "../parse-pdf/render-table-as-markdown.js";
+import { renderTableAsMarkdown } from "../../render-table-as-markdown.js";
 import type { LocatedText } from "./located-text.js";
 
-export interface TablePart {
-  /** A Markdown table (header row repeated) small enough for one chunk. */
-  table: LocatedText;
-  /** One "Header: value | Header: value" sentence per data row, for row-level retrieval. */
+/** A Markdown table and its row units. A row too large for any table has `table: null`. */
+interface TablePart {
+  table: LocatedText | null;
   rows: LocatedText[];
 }
 
-const MARKDOWN_LINES_BEFORE_FIRST_DATA_ROW = 2;
-
-function describeRow(header: string[], row: string[]): string {
-  return header
-    .map((heading, index) => `${heading || `Column ${index + 1}`}: ${row[index] ?? ""}`)
-    .join(" | ");
+interface DataRow {
+  cells: string[];
+  span: SourceSpan | undefined;
 }
 
-/** Points a row's source box at the given characters of new text. */
-function relocateSpan(span: SourceSpan | undefined, charStart: number, charEnd: number): SourceSpan[] {
-  return span ? [{ ...span, charStart, charEnd }] : [];
+/** Lines of the Markdown table before its first data row: the header and the separator. */
+const LINES_BEFORE_FIRST_DATA_ROW = 2;
+
+/** "Header: value | Header: value", with cells past the header named by position. */
+function describeRow(header: string[], cells: string[]): string {
+  const width = Math.max(header.length, cells.length);
+  return Array.from({ length: width }, (_, index) => {
+    const label = header[index] || `Column ${index + 1}`;
+    return `${label}: ${cells[index] ?? ""}`;
+  }).join(" | ");
 }
 
-function renderTablePart(
-  header: string[],
-  headerSpan: SourceSpan | undefined,
-  dataRows: { cells: string[]; span: SourceSpan | undefined }[],
-): TablePart {
-  const text = renderTableAsMarkdown([header, ...dataRows.map((row) => row.cells)]);
-  const lines = text.split("\n");
-  const lineStarts = lines.map((_, index) =>
-    lines.slice(0, index).reduce((offset, line) => offset + line.length + 1, 0),
-  );
-  const lineRange = (lineIndex: number) => {
-    const start = lineStarts[lineIndex] ?? 0;
-    return [start, start + (lines[lineIndex]?.length ?? 0)] as const;
+function toRowUnits(header: string[], rows: DataRow[]): LocatedText[] {
+  return rows.map((row) => {
+    const text = describeRow(header, row.cells);
+    const spans = row.span ? [{ ...row.span, charStart: 0, charEnd: text.length }] : [];
+    return { text, spans };
+  });
+}
+
+/** A Markdown table of the given rows, with a source box per header and data line. */
+function renderTablePart(header: string[], headerSpan: SourceSpan | undefined, rows: DataRow[]): TablePart {
+  const text = renderTableAsMarkdown([header, ...rows.map((row) => row.cells)]);
+  const lineRanges = computeLineRanges(text);
+  const spanOn = (span: SourceSpan | undefined, lineIndex: number): SourceSpan[] => {
+    const range = lineRanges[lineIndex];
+    return span && range ? [{ ...span, charStart: range.start, charEnd: range.end }] : [];
   };
   const spans = [
-    ...relocateSpan(headerSpan, ...lineRange(0)),
-    ...dataRows.flatMap((row, index) =>
-      relocateSpan(row.span, ...lineRange(index + MARKDOWN_LINES_BEFORE_FIRST_DATA_ROW)),
-    ),
+    ...spanOn(headerSpan, 0),
+    ...rows.flatMap((row, index) => spanOn(row.span, index + LINES_BEFORE_FIRST_DATA_ROW)),
   ];
-  const rows = dataRows.map((row) => {
-    const rowText = describeRow(header, row.cells);
-    return { text: rowText, spans: relocateSpan(row.span, 0, rowText.length) };
-  });
-  return { table: { text, spans }, rows };
+  return { table: { text, spans }, rows: toRowUnits(header, rows) };
 }
 
 /**
- * Splits a table block into parts that fit `maxCharacters`, never cutting a row and repeating
- * the header row in every part. Block spans are one per row, header first.
+ * Splits a table block into parts that fit `maxCharacters`. Rows are never cut, the header is
+ * repeated in every part, and empty rows are dropped. A row that fits no table on its own is
+ * returned without a table so the chunker can split its text instead.
  */
 export function splitTableBlock(block: ParsedBlock, maxCharacters: number): TablePart[] {
   const [header = [], ...dataCells] = block.tableRows ?? [];
+  if (dataCells.length === 0) return [];
   const [headerSpan, ...dataSpans] = block.spans;
-  const dataRows = dataCells.map((cells, index) => ({ cells, span: dataSpans[index] }));
+  const dataRows = dataCells
+    .map((cells, index) => ({ cells, span: dataSpans[index] }))
+    .filter((row) => row.cells.some((cell) => cell.trim().length > 0));
+  const fitsTable = (rows: DataRow[]) =>
+    renderTableAsMarkdown([header, ...rows.map((row) => row.cells)]).length <= maxCharacters;
 
   const parts: TablePart[] = [];
-  let group: typeof dataRows = [];
+  let group: DataRow[] = [];
+  const closeGroup = () => {
+    if (group.length > 0) parts.push(renderTablePart(header, headerSpan, group));
+    group = [];
+  };
   for (const row of dataRows) {
-    const candidate = renderTableAsMarkdown([header, ...[...group, row].map((r) => r.cells)]);
-    if (group.length > 0 && candidate.length > maxCharacters) {
-      parts.push(renderTablePart(header, headerSpan, group));
-      group = [];
+    if (!fitsTable([row])) {
+      closeGroup();
+      parts.push({ table: null, rows: toRowUnits(header, [row]) });
+      continue;
     }
+    if (group.length > 0 && !fitsTable([...group, row])) closeGroup();
     group.push(row);
   }
-  parts.push(renderTablePart(header, headerSpan, group));
+  closeGroup();
   return parts;
 }
