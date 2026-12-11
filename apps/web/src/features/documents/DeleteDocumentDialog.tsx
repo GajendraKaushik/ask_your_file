@@ -10,19 +10,31 @@ interface DeleteDocumentDialogProps {
   onCancel: () => void;
 }
 
-/** Asks before deleting. Focus starts on Cancel, so Enter never deletes by accident. */
+/**
+ * Asks before deleting. Focus starts on Cancel so Enter never deletes by accident, Tab stays inside
+ * the dialog, and focus returns to the control that opened it when the dialog closes.
+ */
 export function DeleteDocumentDialog({
   title,
   isDeleting,
   onConfirm,
   onCancel,
 }: DeleteDocumentDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const openerElement = document.activeElement;
     cancelRef.current?.focus();
+    return () => {
+      if (openerElement instanceof HTMLElement) openerElement.focus();
+    };
+  }, []);
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !isDeleting) onCancel();
+      if (event.key === "Tab") keepFocusInside(event, dialogRef.current);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -31,6 +43,7 @@ export function DeleteDocumentDialog({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
       <div
+        ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="delete-title"
@@ -60,4 +73,22 @@ export function DeleteDocumentDialog({
       </div>
     </div>
   );
+}
+
+/** Wraps Tab and Shift+Tab between the dialog's first and last enabled buttons. */
+function keepFocusInside(event: KeyboardEvent, dialog: HTMLElement | null): void {
+  const buttons = Array.from(
+    dialog?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [],
+  );
+  const first = buttons.at(0);
+  const last = buttons.at(-1);
+  if (!first || !last) return;
+  const isOutside = !dialog?.contains(document.activeElement);
+  if (event.shiftKey && (document.activeElement === first || isOutside)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (document.activeElement === last || isOutside)) {
+    event.preventDefault();
+    first.focus();
+  }
 }
