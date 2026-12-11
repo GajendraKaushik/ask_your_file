@@ -82,7 +82,7 @@ RAG/
 │  │     │  │  ├─ upload-validation.ts
 │  │     │  │  └─ deletion.service.ts
 │  │     │  ├─ ingestion/
-│  │     │  │  ├─ queue/              # claimNextIngestionJob, recoverStaleJobs
+│  │     │  │  ├─ queue/              # claimNextIngestionJob, recoverStaleIngestionJobs
 │  │     │  │  ├─ worker/             # startIngestionWorker, runIngestionPipeline
 │  │     │  │  └─ stages/             # pure, independently tested stages
 │  │     │  │     ├─ parse-pdf/
