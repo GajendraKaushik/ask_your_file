@@ -2,6 +2,8 @@ import { MAX_UPLOAD_BYTES, type DocumentListResponse } from "@cwyd/shared";
 import { Router, type RequestHandler } from "express";
 import multer, { MulterError } from "multer";
 import { z } from "zod";
+import type { Logger } from "pino";
+import { createDeletionFailureLogger } from "../../core/deletion/create-deletion-failure-logger.js";
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
@@ -51,7 +53,10 @@ function parseDocumentId(rawDocumentId: string | undefined): string {
   return parsed.data;
 }
 
-export function createDocumentsRouter(createUserDbClient: UserScopedDbClientFactory): Router {
+export function createDocumentsRouter(
+  createUserDbClient: UserScopedDbClientFactory,
+  logger: Logger,
+): Router {
   const router = Router();
 
   router.post("/documents", receiveSingleFile, async (request, response) => {
@@ -90,7 +95,8 @@ export function createDocumentsRouter(createUserDbClient: UserScopedDbClientFact
   router.delete("/documents/:documentId", async (request, response) => {
     const documentId = parseDocumentId(request.params.documentId);
     const db = createUserDbClient(getAuthContext(request).accessToken);
-    response.status(200).json(await deleteDocumentCompletely(db, documentId));
+    const onAttemptFailed = createDeletionFailureLogger(logger, { documentId });
+    response.status(200).json(await deleteDocumentCompletely(db, documentId, onAttemptFailed));
   });
 
   return router;

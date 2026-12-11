@@ -477,4 +477,22 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ removedDocumentCount: 0, remainingReferenceCount: 0 });
   });
+
+  it("removes files in the user's folder that no version row points to, and counts them", async () => {
+    const doomed = await disposableTenant("account-stray");
+    const strayPath = `${doomed.userId}/stray-without-version.txt`;
+    await fixture.admin.storage
+      .from("documents")
+      .upload(strayPath, "left behind", { contentType: "text/plain" });
+
+    const response = await request(buildRealApp())
+      .delete("/account")
+      .set("Authorization", `Bearer ${doomed.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.removedFileCount).toBeGreaterThanOrEqual(2);
+    expect(response.body.remainingReferenceCount).toBe(0);
+
+    const { data: left } = await fixture.admin.storage.from("documents").list(doomed.userId);
+    expect(left ?? []).toEqual([]);
+  });
 });

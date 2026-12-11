@@ -23,5 +23,5 @@ begin
 end;
 $$;
 
-revoke all on function public.redact_answers_citing_document(uuid) from public;
+revoke all on function public.redact_answers_citing_document(uuid) from public, anon;
 grant execute on function public.redact_answers_citing_document(uuid) to authenticated;

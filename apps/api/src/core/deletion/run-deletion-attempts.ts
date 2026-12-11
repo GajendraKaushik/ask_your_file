@@ -8,32 +8,22 @@ interface DeletionOutcome {
   remaining: DeletionCounts;
 }
 
-export const NOTHING_REMAINING: DeletionCounts = {
-  documents: 0,
-  versions: 0,
-  chunks: 0,
-  ingestionJobs: 0,
-  chats: 0,
-  citingAnswers: 0,
-  storedFiles: 0,
-  authAccounts: 0,
-};
-
 export function countRemainingTotal(counts: DeletionCounts): number {
   return Object.values(counts).reduce((total, count) => total + count, 0);
 }
 
 /**
- * Runs the cleanup, counts what is still there, and repeats while anything is left. An attempt that
- * throws is not reported on its own: the count decides, so the outcome states what remains rather
- * than what was tried.
+ * Runs the cleanup, counts what is still there, and repeats while anything is left. A failed attempt is
+ * handed to `onAttemptFailed` for the log but does not decide the outcome: the count does, so the result
+ * states what remains rather than what was tried.
  */
 export async function runDeletionAttempts(
   attempt: () => Promise<void>,
   countRemaining: () => Promise<DeletionCounts>,
+  onAttemptFailed: (error: unknown) => void,
 ): Promise<DeletionOutcome> {
   for (let attempts = 1; ; attempts += 1) {
-    await attempt().catch(() => undefined);
+    await attempt().catch(onAttemptFailed);
     const remaining = await countRemaining();
     if (countRemainingTotal(remaining) === 0 || attempts >= MAX_DELETION_ATTEMPTS) {
       return { attempts, remaining };

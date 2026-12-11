@@ -21,12 +21,14 @@ import {
   countDocumentReferences,
   deleteDocumentRow,
   listDocumentRows,
+  listStoredFilesUnderAll,
   listVersionRefs,
   markDocumentUploadComplete,
   redactAnswersCitingDocument,
   registerDocumentUpload,
   removeDocumentFile,
   removeDocumentFiles,
+  storageFoldersOf,
   storeDocumentFile,
   type VersionRef,
 } from "./documents.repository.js";
@@ -113,28 +115,35 @@ export async function getDocument(
 }
 
 /**
- * Removes the files, then the row (which cascades to versions, chunks and jobs), then redacts the answers
- * that cited it, and only then counts what is left. Versions are recorded before the first attempt and
- * again during each one, so a version added during deletion is still cleaned up and counted.
+ * Removes the files, redacts the answers that cited the document, then deletes the row (which cascades to
+ * versions and chunks), and only then counts what is left. Redaction comes before the row so a failed
+ * redaction can still be retried while the document exists. Versions are recorded before the first attempt
+ * and again during each one, so a version added during deletion is still cleaned up and counted.
  */
 export async function deleteDocumentCompletely(
   db: SupabaseClient,
   documentId: string,
+  onAttemptFailed: (error: unknown) => void,
 ): Promise<DeletionReceipt> {
   const summary = await getDocument(db, documentId);
   const knownVersions = new Map<string, VersionRef>();
   const removedChunkCount = await countRowsWhere(db, "chunks", "document_id", [documentId]);
   const redactedMessageCount = await countCitingAnswers(db, documentId);
   await rememberVersions(db, documentId, knownVersions);
+  const removedVersionCount = knownVersions.size;
+  const removedFileCount = (
+    await listStoredFilesUnderAll(db, storageFoldersOf([...knownVersions.values()]))
+  ).length;
   const { attempts, remaining } = await runDeletionAttempts(
     () => removeDocumentLeftovers(db, documentId, knownVersions),
     () => countDocumentReferences(db, documentId, [...knownVersions.values()]),
+    onAttemptFailed,
   );
   return {
     documentId,
     title: summary.title,
-    removedVersionCount: knownVersions.size,
-    removedFileCount: knownVersions.size,
+    removedVersionCount,
+    removedFileCount,
     removedChunkCount,
     redactedMessageCount,
     remainingReferenceCount: countRemainingTotal(remaining),
@@ -159,12 +168,13 @@ async function removeDocumentLeftovers(
   knownVersions: Map<string, VersionRef>,
 ): Promise<void> {
   await rememberVersions(db, documentId, knownVersions);
-  await removeDocumentFiles(
-    db,
-    [...knownVersions.values()].map((version) => version.storagePath),
-  );
-  if (await findDocumentRow(db, documentId)) await deleteDocumentRow(db, documentId);
+  const versions = [...knownVersions.values()];
+  const storedPaths = await listStoredFilesUnderAll(db, storageFoldersOf(versions));
+  await removeDocumentFiles(db, [
+    ...new Set([...versions.map((version) => version.storagePath), ...storedPaths]),
+  ]);
   await redactAnswersCitingDocument(db, documentId);
+  if (await findDocumentRow(db, documentId)) await deleteDocumentRow(db, documentId);
 }
 
 /** Short enough that a copied link is useless soon after it was shown. */

@@ -57,9 +57,9 @@ export function buildApp({
   // Everything below requires a signed-in user, so a new router can't forget the guard.
   app.use(requireAuth);
   app.use(createAuthRouter());
-  app.use(createDocumentsRouter(createUserDbClient));
+  app.use(createDocumentsRouter(createUserDbClient, logger));
   app.use(createChatHistoryRouter(createUserDbClient));
-  app.use(createAccountRouter(config));
+  app.use(createAccountRouter(config, logger));
   app.use(
     createChatRouter({
       createUserDbClient,

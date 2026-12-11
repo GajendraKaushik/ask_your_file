@@ -9,3 +9,14 @@ export interface DeletionCounts {
   storedFiles: number;
   authAccounts: number;
 }
+
+export const NOTHING_REMAINING: DeletionCounts = {
+  documents: 0,
+  versions: 0,
+  chunks: 0,
+  ingestionJobs: 0,
+  chats: 0,
+  citingAnswers: 0,
+  storedFiles: 0,
+  authAccounts: 0,
+};

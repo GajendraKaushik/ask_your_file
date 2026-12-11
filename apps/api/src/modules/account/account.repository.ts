@@ -1,23 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
-import type { VersionRef } from "../documents/documents.repository.js";
 
 /**
  * The service client bypasses Row-Level Security, so every query here filters by the owning user's id.
  * Account deletion is the only other place that may use it.
  */
-export async function listOwnedVersionRefs(
-  db: SupabaseClient,
-  userId: string,
-): Promise<VersionRef[]> {
-  const { data, error } = await db
-    .from("document_versions")
-    .select("id, storage_path")
-    .eq("user_id", userId);
-  if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `versions: ${error.message}` });
-  return (data ?? []).map((row) => ({ versionId: row.id, storagePath: row.storage_path }));
-}
-
 export async function deleteOwnedRows(
   db: SupabaseClient,
   table: "documents" | "chats",
