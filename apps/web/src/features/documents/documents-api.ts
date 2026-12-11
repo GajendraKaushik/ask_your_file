@@ -1,6 +1,8 @@
 import {
+  documentFileUrlResponseSchema,
   documentListResponseSchema,
   uploadDocumentResponseSchema,
+  type DocumentFileUrlResponse,
   type DocumentSummary,
   type UploadDocumentResponse,
 } from "@cwyd/shared";
@@ -82,4 +84,15 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+export async function getDocumentFileUrl(
+  documentId: string,
+  versionNumber: number,
+): Promise<DocumentFileUrlResponse> {
+  const response = await apiRequest(
+    `/documents/${documentId}/file-url?versionNumber=${versionNumber}`,
+  );
+  await throwIfResponseFailed(response);
+  return documentFileUrlResponseSchema.parse(await response.json());
 }

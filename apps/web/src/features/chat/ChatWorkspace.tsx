@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChatSummary } from "@cwyd/shared";
+import type { ChatSummary, VerifiedClaim } from "@cwyd/shared";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { Toaster } from "../../components/ui/Toaster";
@@ -12,6 +12,7 @@ import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
 import { DocumentScopeFilter } from "./DocumentScopeFilter";
 import { MessageComposer } from "./MessageComposer";
+import { SourceDrawer } from "../sources/SourceDrawer";
 import { deleteChat, renameChat } from "./chat-api";
 import { collectSuggestedQuestions } from "./suggested-questions";
 import { useChatList } from "./use-chat-list";
@@ -25,6 +26,7 @@ export function ChatWorkspace() {
   const [scopeIds, setScopeIds] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<ChatSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [openClaim, setOpenClaim] = useState<VerifiedClaim | null>(null);
 
   const searchable = documents?.filter((document) => document.activeVersion !== null) ?? [];
   const activeScope = scopeIds.filter((id) => searchable.some((document) => document.id === id));
@@ -91,6 +93,7 @@ export function ChatWorkspace() {
           suggestions={collectSuggestedQuestions(searchable)}
           isLoadingHistory={thread.isLoadingHistory}
           onRetry={thread.retry}
+          onOpenSource={setOpenClaim}
           onSuggest={(question) => thread.send(question, scopeForQuestion)}
         />
         <MessageComposer
@@ -110,6 +113,7 @@ export function ChatWorkspace() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
+      {openClaim && <SourceDrawer claim={openClaim} onClose={() => setOpenClaim(null)} />}
       <Toaster toasts={toasts} onDismiss={dismissToast} />
     </div>
   );

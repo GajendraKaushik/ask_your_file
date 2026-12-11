@@ -1,4 +1,4 @@
-import type { ChatMessage, DocumentSummary } from "@cwyd/shared";
+import type { ChatMessage, DocumentSummary, VerifiedClaim } from "@cwyd/shared";
 import { AssistantMessage } from "./AssistantMessage";
 import { EmptyChatState } from "./EmptyChatState";
 import type { PendingAnswer } from "./use-chat-thread";
@@ -11,6 +11,7 @@ interface ChatThreadProps {
   isLoadingHistory: boolean;
   onRetry: () => void;
   onSuggest: (question: string) => void;
+  onOpenSource: (claim: VerifiedClaim) => void;
 }
 
 /** Saved messages first, then the answer being streamed or retried. */
@@ -22,6 +23,7 @@ export function ChatThread({
   isLoadingHistory,
   onRetry,
   onSuggest,
+  onOpenSource,
 }: ChatThreadProps) {
   const knownDocumentIds = documents ? new Set(documents.map((document) => document.id)) : null;
   const hasSearchableDocuments =
@@ -54,6 +56,7 @@ export function ChatThread({
             errorMessage={null}
             knownDocumentIds={knownDocumentIds}
             onRetry={null}
+            onOpenSource={onOpenSource}
           />
         ),
       )}
@@ -67,6 +70,7 @@ export function ChatThread({
             errorMessage={pending.isFailed ? pending.draft.errorMessage : null}
             knownDocumentIds={knownDocumentIds}
             onRetry={pending.isFailed ? onRetry : null}
+            onOpenSource={pending.isFailed ? onOpenSource : null}
           />
         </>
       )}
@@ -76,7 +80,7 @@ export function ChatThread({
 
 function UserBubble({ text }: { text: string }) {
   return (
-    <div className="ml-auto max-w-[85%] rounded-xl bg-brand-600 px-4 py-2 text-sm whitespace-pre-wrap break-words text-white">
+    <div className="ml-auto max-w-[85%] rounded-xl bg-brand-600 px-4 py-2 text-sm break-words whitespace-pre-wrap text-white">
       {text}
     </div>
   );
