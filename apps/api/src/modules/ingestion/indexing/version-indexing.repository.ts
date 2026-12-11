@@ -92,3 +92,17 @@ export async function activateDocumentVersion(
   });
   throwIfDatabaseFailedOrClaimLost(error, "activate document version");
 }
+
+export async function saveVersionSignature(
+  db: SupabaseClient,
+  claim: VersionClaim,
+  signature: number[],
+): Promise<void> {
+  const { error } = await db.rpc("save_version_signature", {
+    p_version_id: claim.versionId,
+    p_user_id: claim.userId,
+    p_attempt: claim.attempt,
+    p_signature: signature,
+  });
+  throwIfDatabaseFailedOrClaimLost(error, "save version signature");
+}

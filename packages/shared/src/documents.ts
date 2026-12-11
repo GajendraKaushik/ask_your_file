@@ -65,12 +65,20 @@ export const documentVersionSchema = z.object({
 
 export type DocumentVersion = z.infer<typeof documentVersionSchema>;
 
+export const documentLinkSchema = z.object({ documentId: z.uuid(), title: z.string() });
+
+export type DocumentLink = z.infer<typeof documentLinkSchema>;
+
 export const documentSummarySchema = z.object({
   id: z.uuid(),
   title: z.string(),
   createdAt: isoTimestampSchema,
   activeVersion: documentVersionSchema.nullable(),
   latestVersion: documentVersionSchema,
+  /** An older document this one looks like a new version of, until the user decides. */
+  likelyPreviousDocument: documentLinkSchema.nullable(),
+  /** The older document this one replaced, if the user chose to replace it. */
+  replacedDocument: documentLinkSchema.nullable(),
 });
 
 export type DocumentSummary = z.infer<typeof documentSummarySchema>;
@@ -86,7 +94,7 @@ export const uploadDocumentResponseSchema = z.object({
   versionId: z.uuid(),
   versionNumber: z.number().int().positive(),
   status: z.enum(VERSION_STATUSES),
-  likelyPreviousVersionOf: z.object({ documentId: z.uuid(), title: z.string() }).nullable(),
+  likelyPreviousVersionOf: documentLinkSchema.nullable(),
 });
 
 export type UploadDocumentResponse = z.infer<typeof uploadDocumentResponseSchema>;
@@ -109,3 +117,14 @@ export const deletionReceiptSchema = z.object({
 });
 
 export type DeletionReceipt = z.infer<typeof deletionReceiptSchema>;
+
+/** The user's answer to "Is this a new version of X?". */
+export const versionDecisionRequestSchema = z.object({ previousDocumentId: z.uuid() });
+
+export type VersionDecisionRequest = z.infer<typeof versionDecisionRequestSchema>;
+
+export const versionChangesResponseSchema = z.object({
+  changes: versionChangeSummarySchema.nullable(),
+});
+
+export type VersionChangesResponse = z.infer<typeof versionChangesResponseSchema>;

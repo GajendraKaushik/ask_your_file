@@ -6,9 +6,11 @@ import {
   discardVersionChunks,
   findVersionStatus,
   saveVersionChunks,
+  saveVersionSignature,
   saveVersionTrustReport,
   type VersionClaim,
 } from "../indexing/version-indexing.repository.js";
+import { computeMinHashSignature } from "../../../core/similarity/minhash.js";
 import { markJobProgress, type ClaimedIngestionJob } from "../queue/ingestion-queue.repository.js";
 import { scanDocumentTrust } from "../stages/trust-scan/scan-document-trust.js";
 import { chunkParsedDocument } from "../stages/chunk/chunk-parsed-document.js";
@@ -55,6 +57,11 @@ async function indexJobVersion(
   await discardVersionChunks(db, claim);
   await saveVersionChunks(db, claim, buildChunkRows(chunks, vectors));
   await saveVersionTrustReport(db, claim, report);
+  await saveVersionSignature(
+    db,
+    claim,
+    computeMinHashSignature(chunks.map((chunk) => chunk.content).join("\n")),
+  );
   await markJobProgress(db, job, PROGRESS_BEFORE_ACTIVATION);
   await activateDocumentVersion(db, claim);
 }
