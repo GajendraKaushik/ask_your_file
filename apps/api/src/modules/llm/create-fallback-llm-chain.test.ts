@@ -80,15 +80,23 @@ describe("createFallbackLlmChain generateStructured", () => {
     expect(failure).toMatchObject({ code: "AI_BUSY", retryAfterSeconds: 60 });
   });
 
-  it("returns AI_BUSY when no provider is configured", async () => {
+  it("returns LLM_NOT_CONFIGURED, not AI_BUSY, when no provider is configured", async () => {
     const chain = createFallbackLlmChain([]);
     await expect(chain.generateStructured(request, parseJson)).rejects.toMatchObject({
-      code: "AI_BUSY",
+      code: "LLM_NOT_CONFIGURED",
     });
   });
 });
 
 describe("createFallbackLlmChain streamText", () => {
+  it("returns LLM_NOT_CONFIGURED when no provider is configured", async () => {
+    const chain = createFallbackLlmChain([]);
+    const drain = async () => {
+      for await (const _chunk of chain.streamText(request)) void _chunk;
+    };
+    await expect(drain()).rejects.toMatchObject({ code: "LLM_NOT_CONFIGURED" });
+  });
+
   it("falls back when a provider fails before its first chunk", async () => {
     const chain = createFallbackLlmChain([scripted("a", []), scripted("b", [], ["hi"])]);
     const chunks: string[] = [];
