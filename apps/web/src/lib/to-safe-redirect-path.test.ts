@@ -21,12 +21,9 @@ describe("toSafeRedirectPath", () => {
     "/x/../\\evil.example.com",
     "chat",
     "",
-  ])(
-    "replaces %j with the fallback",
-    (candidate) => {
-      expect(toSafeRedirectPath(candidate, "/fallback")).toBe("/fallback");
-    },
-  );
+  ])("replaces %j with the fallback", (candidate) => {
+    expect(toSafeRedirectPath(candidate, "/fallback")).toBe("/fallback");
+  });
 
   it("normalises dot segments in a same-site path", () => {
     expect(toSafeRedirectPath("/a/../chat?x=1#h", "/fallback")).toBe("/chat?x=1#h");

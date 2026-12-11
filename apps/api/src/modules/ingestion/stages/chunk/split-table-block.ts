@@ -35,7 +35,11 @@ function toRowUnits(header: string[], rows: DataRow[]): LocatedText[] {
 }
 
 /** A Markdown table of the given rows, with a source box per header and data line. */
-function renderTablePart(header: string[], headerSpan: SourceSpan | undefined, rows: DataRow[]): TablePart {
+function renderTablePart(
+  header: string[],
+  headerSpan: SourceSpan | undefined,
+  rows: DataRow[],
+): TablePart {
   const text = renderTableAsMarkdown([header, ...rows.map((row) => row.cells)]);
   const lineRanges = computeLineRanges(text);
   const spanOn = (span: SourceSpan | undefined, lineIndex: number): SourceSpan[] => {

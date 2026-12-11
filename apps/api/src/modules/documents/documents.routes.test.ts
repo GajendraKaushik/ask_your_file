@@ -8,7 +8,9 @@ const AUTHORIZATION = `Bearer ${TEST_ACCESS_TOKEN}`;
 
 describe("documents routes", () => {
   it("requires sign-in to upload", async () => {
-    const response = await request(app).post("/documents").attach("file", Buffer.from("x"), "a.txt");
+    const response = await request(app)
+      .post("/documents")
+      .attach("file", Buffer.from("x"), "a.txt");
     expect(response.status).toBe(401);
   });
 

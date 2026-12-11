@@ -12,7 +12,11 @@ export function createAuthServerUserLookup({
   supabaseUrl,
   supabasePublishableKey,
 }: AuthServerConnection): FetchUserIdFromAuthServer {
-  const authClient = createClient(supabaseUrl, supabasePublishableKey, STATELESS_CLIENT_OPTIONS).auth;
+  const authClient = createClient(
+    supabaseUrl,
+    supabasePublishableKey,
+    STATELESS_CLIENT_OPTIONS,
+  ).auth;
 
   return async (accessToken) => {
     const { data, error } = await authClient.getUser(accessToken);

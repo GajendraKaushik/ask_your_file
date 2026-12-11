@@ -8,7 +8,12 @@ function policyPage(pageNumber: number): TestPage {
   return {
     runs: [
       { text: "ACME Corp - Internal", x: 72, top: 30, size: 9 },
-      { text: pageNumber === 1 ? "Refund Policy" : `Section ${pageNumber}`, x: 72, top: 100, size: 20 },
+      {
+        text: pageNumber === 1 ? "Refund Policy" : `Section ${pageNumber}`,
+        x: 72,
+        top: 100,
+        size: 20,
+      },
       { text: "Customers may request a full refund within thirty days of pur-", x: 72, top: 140 },
       { text: "chase. Refunds are issued to the original payment method.", x: 72, top: 154 },
       { text: "A second paragraph starts after a gap.", x: 72, top: 190 },
@@ -36,7 +41,12 @@ describe("parsePdf", () => {
     const firstPage = parsed.blocks.filter((block) => block.pageStart === 1);
 
     expect(parsed.pageCount).toBe(3);
-    expect(firstPage.map((block) => block.kind)).toEqual(["heading", "paragraph", "paragraph", "table"]);
+    expect(firstPage.map((block) => block.kind)).toEqual([
+      "heading",
+      "paragraph",
+      "paragraph",
+      "table",
+    ]);
     expect(firstPage[0]).toMatchObject({ text: "Refund Policy", headingLevel: 1 });
   });
 
@@ -106,7 +116,11 @@ describe("parsePdf", () => {
   });
 
   it("leaves a numbered list as text instead of turning it into a table", async () => {
-    const steps = ["Open the settings page.", "Choose the plan to cancel.", "Confirm in the dialog."];
+    const steps = [
+      "Open the settings page.",
+      "Choose the plan to cancel.",
+      "Confirm in the dialog.",
+    ];
     const runs = steps.flatMap((step, index) => [
       { text: `${index + 1}.`, x: 72, top: 100 + index * 15 },
       { text: step, x: 100, top: 100 + index * 15 },
@@ -126,9 +140,17 @@ describe("parsePdf", () => {
       { text: "98%", x: 72, top: 80, size: 40 },
       { text: "Terms and Conditions for the Premium", x: 72, top: 140, size: 20 },
       { text: "Subscription Service", x: 72, top: 162, size: 20 },
-      { text: "These terms apply to every premium subscriber from the start date.", x: 72, top: 200 },
+      {
+        text: "These terms apply to every premium subscriber from the start date.",
+        x: 72,
+        top: 200,
+      },
       { text: "Billing", x: 72, top: 240, size: 15 },
-      { text: "Subscribers are billed monthly in advance on the same calendar day.", x: 72, top: 270 },
+      {
+        text: "Subscribers are billed monthly in advance on the same calendar day.",
+        x: 72,
+        top: 270,
+      },
     ];
     const headings = (await parsePdf(await createTestPdf([{ runs }]))).blocks
       .filter((block) => block.kind === "heading")
@@ -146,7 +168,11 @@ describe("parsePdf", () => {
       ["Priority support by email", "Replies are sent within one working day of the request."],
     ];
     const runs = rows.flatMap((row, rowIndex) =>
-      row.map((cell, column) => ({ text: cell, x: column === 0 ? 72 : 330, top: 100 + rowIndex * 15 })),
+      row.map((cell, column) => ({
+        text: cell,
+        x: column === 0 ? 72 : 330,
+        top: 100 + rowIndex * 15,
+      })),
     );
     const [table] = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
     expect(table?.kind).toBe("table");
@@ -187,8 +213,14 @@ describe("parsePdf", () => {
   });
 
   it("reads a two-column page column by column", async () => {
-    const left = ["The left column begins the story here and", "and finishes the left column paragraph now."];
-    const right = ["The right column starts afterwards with more", "and closes the article on the right side."];
+    const left = [
+      "The left column begins the story here and",
+      "and finishes the left column paragraph now.",
+    ];
+    const right = [
+      "The right column starts afterwards with more",
+      "and closes the article on the right side.",
+    ];
     const runs = left.flatMap((text, index) => [
       { text, x: 50, top: 100 + index * 14 },
       { text: right[index] ?? "", x: 320, top: 100 + index * 14 },
@@ -253,7 +285,10 @@ describe("parsePdf", () => {
       { runs: [], hasScannedImage: true },
       { runs: [{ text: "Only one page has selectable text here.", x: 72, top: 100 }] },
     ]);
-    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_NO_TEXT_LAYER", isPermanent: true });
+    await expect(parsePdf(pdf)).rejects.toMatchObject({
+      code: "PDF_NO_TEXT_LAYER",
+      isPermanent: true,
+    });
   });
 
   it("recognises scanned pages that carry a repeated text stamp", async () => {
@@ -283,7 +318,9 @@ describe("parsePdf", () => {
     ]);
     const parsed = await parsePdf(pdf);
     expect(parsed.scannedPageNumbers).toEqual([]);
-    expect(parsed.blocks.map((block) => block.text)).toEqual(["The only page with any text on it at all."]);
+    expect(parsed.blocks.map((block) => block.text)).toEqual([
+      "The only page with any text on it at all.",
+    ]);
   });
 
   it("rejects a PDF whose pages are all blank as having no text", async () => {

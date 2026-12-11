@@ -63,12 +63,22 @@ describe("answerResultSchema", () => {
   });
 
   it("rejects a partial result that does not say what is missing", () => {
-    const answer = { state: "partial", summary: "Partly.", claims: [SAMPLE_CLAIM], trace: SAMPLE_TRACE };
+    const answer = {
+      state: "partial",
+      summary: "Partly.",
+      claims: [SAMPLE_CLAIM],
+      trace: SAMPLE_TRACE,
+    };
     expect(answerResultSchema.safeParse(answer).success).toBe(false);
   });
 
   it("rejects a conflicting result with a single claim", () => {
-    const answer = { state: "conflicting", summary: "Two views.", claims: [SAMPLE_CLAIM], trace: SAMPLE_TRACE };
+    const answer = {
+      state: "conflicting",
+      summary: "Two views.",
+      claims: [SAMPLE_CLAIM],
+      trace: SAMPLE_TRACE,
+    };
     expect(answerResultSchema.safeParse(answer).success).toBe(false);
   });
 
@@ -83,7 +93,12 @@ describe("answerResultSchema", () => {
   });
 
   it("accepts an answered result with a verified claim", () => {
-    const answer = { state: "answered", summary: "Yes.", claims: [SAMPLE_CLAIM], trace: SAMPLE_TRACE };
+    const answer = {
+      state: "answered",
+      summary: "Yes.",
+      claims: [SAMPLE_CLAIM],
+      trace: SAMPLE_TRACE,
+    };
     expect(answerResultSchema.safeParse(answer).success).toBe(true);
   });
 });

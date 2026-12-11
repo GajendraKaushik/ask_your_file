@@ -2,14 +2,17 @@ import { z } from "zod";
 
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
-const webOriginSchema = z
-  .url({ protocol: /^https?$/ })
-  .transform((value) => new URL(value).origin);
+const webOriginSchema = z.url({ protocol: /^https?$/ }).transform((value) => new URL(value).origin);
 
 /** Browsers send `Origin` without a path or trailing slash, so entries are reduced to that form. */
 const commaSeparatedOriginsSchema = z
   .string()
-  .transform((value) => value.split(",").map((origin) => origin.trim()).filter(Boolean))
+  .transform((value) =>
+    value
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  )
   .pipe(z.array(webOriginSchema).min(1));
 
 const configSchema = z.object({

@@ -36,7 +36,9 @@ function createDbServing(storedBytes: Buffer | null) {
 
 describe("fetchVerifiedDocumentFile", () => {
   it("returns the file when it matches the registration", async () => {
-    expect(await fetchVerifiedDocumentFile(createJob(), { db: createDbServing(FILE) })).toEqual(FILE);
+    expect(await fetchVerifiedDocumentFile(createJob(), { db: createDbServing(FILE) })).toEqual(
+      FILE,
+    );
   });
 
   it("refuses for good a file whose size changed after registration", async () => {
@@ -64,7 +66,9 @@ describe("fetchVerifiedDocumentFile", () => {
   });
 
   it("treats a failed download as worth retrying", async () => {
-    await expect(fetchVerifiedDocumentFile(createJob(), { db: createDbServing(null) })).rejects.toMatchObject({
+    await expect(
+      fetchVerifiedDocumentFile(createJob(), { db: createDbServing(null) }),
+    ).rejects.toMatchObject({
       code: "INGESTION_FAILED",
       isPermanent: false,
     });

@@ -52,7 +52,9 @@ function toTextLine(pageNumber: number, items: PositionedTextItem[]): TextLine {
 
 /** Rebuilds reading-order lines from loose text items, top to bottom then left to right. */
 export function groupTextItemsIntoLines(page: PdfPageText): TextLine[] {
-  const itemsTopToBottom = [...page.items].sort((left, right) => left.top - right.top || left.x - right.x);
+  const itemsTopToBottom = [...page.items].sort(
+    (left, right) => left.top - right.top || left.x - right.x,
+  );
   const itemGroups: PositionedTextItem[][] = [];
   for (const item of itemsTopToBottom) {
     const group = itemGroups.at(-1);

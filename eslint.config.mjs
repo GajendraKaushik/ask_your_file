@@ -8,7 +8,8 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
-const MEANINGFUL_NAME_HINT = "a-name-that-describes-the-contents.ts";
+/** Suggested replacement for blocklisted names: a hyphenated, descriptive kebab-case name. */
+const MEANINGFUL_NAME_HINT = "**/*-*.{ts,tsx,mjs}";
 
 export default tseslint.config(
   {

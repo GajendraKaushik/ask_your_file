@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/TextField";
 import { getBrowserSupabaseClient } from "../../lib/supabase/get-browser-supabase-client";
 import { buildEmailLinkUrl } from "./build-email-link-url";
+import { EmailField } from "./EmailField";
 import { HumanCheckField } from "./HumanCheckField";
 import { findNewPasswordProblem, MIN_PASSWORD_LENGTH } from "./password-policy";
 import { ResendConfirmationButton } from "./ResendConfirmationButton";
@@ -55,14 +56,7 @@ export function SignUpForm() {
   return (
     <form onSubmit={createAccount} className="flex flex-col gap-4" noValidate>
       {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
-      <TextField
-        label="Email"
-        type="email"
-        autoComplete="email"
-        required
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-      />
+      <EmailField value={email} onChange={setEmail} />
       <TextField
         label="Password"
         type="password"

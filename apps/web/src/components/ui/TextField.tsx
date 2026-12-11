@@ -6,11 +6,19 @@ interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   errorMessage?: string | null;
 }
 
-export function TextField({ label, hint, errorMessage, className = "", ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  hint,
+  errorMessage,
+  className = "",
+  ...inputProps
+}: TextFieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
-  const describedBy = [hint ? hintId : null, errorMessage ? errorId : null].filter(Boolean).join(" ");
+  const describedBy = [hint ? hintId : null, errorMessage ? errorId : null]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>

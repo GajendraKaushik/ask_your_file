@@ -77,7 +77,9 @@ describe("chunkParsedDocument", () => {
     }
     const [first, second] = chunks;
     const repeatedStart = second?.content.slice(0, 40) ?? "missing";
-    expect(first?.content.endsWith(repeatedStart.slice(0, 20)) || first?.content.includes(repeatedStart)).toBe(true);
+    expect(
+      first?.content.endsWith(repeatedStart.slice(0, 20)) || first?.content.includes(repeatedStart),
+    ).toBe(true);
   });
 
   it("never emits empty chunks or a chunk made only of repeated overlap", () => {
@@ -155,10 +157,11 @@ describe("chunkParsedDocument", () => {
 
   it("keeps every chunk within the size cap when an overlap meets a following paragraph", () => {
     const first = "A".repeat(889) + ".";
-    const second = Array.from({ length: 60 }, (_, index) => `Bravo sentence ${index} is here.`).join(" ");
-    const chunks = chunkParsedDocument(
-      documentOf([paragraph(first), paragraph(second)]),
-    );
+    const second = Array.from(
+      { length: 60 },
+      (_, index) => `Bravo sentence ${index} is here.`,
+    ).join(" ");
+    const chunks = chunkParsedDocument(documentOf([paragraph(first), paragraph(second)]));
     expect(chunks.every((chunk) => chunk.content.length <= MAX_CHUNK_CHARACTERS)).toBe(true);
   });
 
@@ -179,16 +182,19 @@ describe("chunkParsedDocument", () => {
       charStart,
       charEnd: charStart + text.length,
     });
-    const firstHalf = Array.from({ length: 40 }, (_, index) => `First page sentence ${index}.`).join(" ");
-    const secondHalf = Array.from({ length: 40 }, (_, index) => `Second page sentence ${index}.`).join(" ");
+    const firstHalf = Array.from(
+      { length: 40 },
+      (_, index) => `First page sentence ${index}.`,
+    ).join(" ");
+    const secondHalf = Array.from(
+      { length: 40 },
+      (_, index) => `Second page sentence ${index}.`,
+    ).join(" ");
     const text = `${firstHalf} ${secondHalf}`;
     const block: ParsedBlock = {
       ...paragraph(text, 1),
       pageEnd: 2,
-      spans: [
-        sentence(firstHalf, 1, 0),
-        sentence(secondHalf, 2, firstHalf.length + 1),
-      ],
+      spans: [sentence(firstHalf, 1, 0), sentence(secondHalf, 2, firstHalf.length + 1)],
     };
     const chunks = chunkParsedDocument(documentOf([block]));
     expect(chunks.at(-1)?.pageEnd).toBe(2);
@@ -210,12 +216,17 @@ describe("chunkParsedDocument", () => {
       ...paragraph("x"),
       kind: "table",
       text: "x",
-      tableRows: [["Item", "Notes"], ["Big", "y".repeat(2600)]],
+      tableRows: [
+        ["Item", "Notes"],
+        ["Big", "y".repeat(2600)],
+      ],
     };
     const chunks = chunkParsedDocument(documentOf([table]));
     expect(chunks.every((chunk) => chunk.content.length <= MAX_CHUNK_CHARACTERS)).toBe(true);
     expect(chunks.some((chunk) => chunk.kind === "table")).toBe(false);
-    expect(chunks.every((chunk) => chunk.kind === "table_row" && chunk.parentChunkIndex === null)).toBe(true);
+    expect(
+      chunks.every((chunk) => chunk.kind === "table_row" && chunk.parentChunkIndex === null),
+    ).toBe(true);
   });
 
   it("skips empty table rows and reads cells past the header by position", () => {

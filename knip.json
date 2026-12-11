@@ -10,7 +10,8 @@
       "project": ["src/**/*.ts"]
     },
     "apps/web": {
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignoreDependencies": ["@cwyd/shared", "tailwindcss"]
     },
     "packages/shared": {
       "entry": ["src/index.ts"],

@@ -23,10 +23,16 @@ function medianTextLength(segments: LineSegment[]): number {
 /** The centre of the widest run of positions crossed by the fewest segments. */
 function findLeastCrossedPosition(segments: LineSegment[], pageWidth: number): number {
   const positions: number[] = [];
-  for (let x = pageWidth * GUTTER_SEARCH_START; x <= pageWidth * GUTTER_SEARCH_END; x += GUTTER_SEARCH_STEP_POINTS) {
+  for (
+    let x = pageWidth * GUTTER_SEARCH_START;
+    x <= pageWidth * GUTTER_SEARCH_END;
+    x += GUTTER_SEARCH_STEP_POINTS
+  ) {
     positions.push(x);
   }
-  const crossings = positions.map((x) => segments.filter((segment) => crossesGutter(segment, x)).length);
+  const crossings = positions.map(
+    (x) => segments.filter((segment) => crossesGutter(segment, x)).length,
+  );
   const fewest = Math.min(...crossings);
 
   let best = { start: 0, length: 0 };
@@ -36,7 +42,8 @@ function findLeastCrossedPosition(segments: LineSegment[], pageWidth: number): n
     const runEnds = count !== fewest || index === crossings.length - 1;
     if (runStart !== -1 && runEnds) {
       const runEnd = count === fewest ? index : index - 1;
-      if (runEnd - runStart + 1 > best.length) best = { start: runStart, length: runEnd - runStart + 1 };
+      if (runEnd - runStart + 1 > best.length)
+        best = { start: runStart, length: runEnd - runStart + 1 };
       runStart = -1;
     }
   });

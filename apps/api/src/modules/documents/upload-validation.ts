@@ -57,7 +57,10 @@ function looksLikeText(buffer: Buffer): boolean {
  * when called "report.pdf". Text formats have no signature, so they are accepted by extension
  * only when the bytes actually look like text.
  */
-export async function validateUploadedFile(buffer: Buffer, fileName: string): Promise<ValidatedUpload> {
+export async function validateUploadedFile(
+  buffer: Buffer,
+  fileName: string,
+): Promise<ValidatedUpload> {
   if (buffer.length === 0) throw new AppError("EMPTY_FILE");
   if (buffer.length > MAX_UPLOAD_BYTES) throw new AppError("FILE_TOO_LARGE");
 

@@ -1,5 +1,5 @@
 const PLACEHOLDER_ORIGIN = "http://same-site.invalid";
-const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
+const CONTROL_CHARACTERS = /\p{Cc}/u;
 
 /**
  * Accepts only same-site paths such as "/chat". The candidate is resolved the way a browser

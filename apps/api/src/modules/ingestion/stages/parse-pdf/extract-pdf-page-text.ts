@@ -79,7 +79,6 @@ export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageT
     data: pdfBytes.slice(),
     cMapUrl: PDFJS_CMAP_DIRECTORY,
     cMapPacked: true,
-    isEvalSupported: false,
     disableFontFace: true,
     verbosity: VerbosityLevel.ERRORS,
   });
@@ -99,8 +98,16 @@ export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageT
         .filter((item) => item.str.trim().length > 0)
         .map((item) => toPositionedTextItem(item, viewport));
       const operators = await page.getOperatorList();
-      const paintsImages = operators.fnArray.some((operator) => IMAGE_PAINTING_OPERATORS.has(operator));
-      pages.push({ pageNumber, width: viewport.width, height: viewport.height, items, paintsImages });
+      const paintsImages = operators.fnArray.some((operator) =>
+        IMAGE_PAINTING_OPERATORS.has(operator),
+      );
+      pages.push({
+        pageNumber,
+        width: viewport.width,
+        height: viewport.height,
+        items,
+        paintsImages,
+      });
       page.cleanup();
     }
     return pages;
