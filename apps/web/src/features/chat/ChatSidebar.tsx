@@ -24,8 +24,16 @@ export function ChatSidebar({
   onDelete,
 }: ChatSidebarProps) {
   return (
-    <nav aria-label="Conversations" className="flex min-w-0 flex-col gap-2">
-      <Button id="new-chat-button" variant="secondary" onClick={onNew} className="justify-start">
+    <nav
+      aria-label="Conversations"
+      className="flex min-w-0 flex-col gap-2 rounded-xl bg-slate-100 p-3"
+    >
+      <Button
+        id="new-chat-button"
+        variant="secondary"
+        onClick={onNew}
+        className="w-full border-brand-600 text-brand-700 hover:bg-brand-50"
+      >
         New chat
       </Button>
       {listError && (

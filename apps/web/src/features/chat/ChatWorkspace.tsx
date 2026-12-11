@@ -71,7 +71,10 @@ export function ChatWorkspace() {
         onRename={handleRename}
         onDelete={setPendingDelete}
       />
-      <section aria-label="Conversation" className="flex min-w-0 flex-col gap-3">
+      <section
+        aria-label="Conversation"
+        className="flex min-w-0 flex-col gap-3 rounded-xl bg-white p-4 shadow-sm"
+      >
         {thread.historyError && (
           <p
             role="alert"

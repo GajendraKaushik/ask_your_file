@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
 import { QuotaStatus } from "../../features/usage/QuotaStatus";
+import { ChatIcon, DocumentIcon } from "../../components/ui/NavIcons";
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
@@ -12,14 +13,22 @@ export default async function SignedInLayout({ children }: { children: ReactNode
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-2">
         <div className="flex items-center gap-4">
           <span className="font-semibold text-slate-900">Chat with your documents</span>
-          <nav aria-label="Main" className="flex gap-3 text-sm text-slate-700">
-            <Link href="/chat" className="hover:underline">
+          <nav aria-label="Main" className="flex gap-2 text-sm font-medium">
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sky-700 hover:bg-sky-50"
+            >
+              <ChatIcon />
               Chat
             </Link>
-            <Link href="/documents" className="hover:underline">
+            <Link
+              href="/documents"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-amber-700 hover:bg-amber-50"
+            >
+              <DocumentIcon />
               Documents
             </Link>
           </nav>

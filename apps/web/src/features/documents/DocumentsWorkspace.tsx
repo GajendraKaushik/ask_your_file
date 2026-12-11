@@ -1,7 +1,9 @@
 "use client";
 
 import type { DocumentSummary } from "@cwyd/shared";
+import Link from "next/link";
 import { useState } from "react";
+import { ChatIcon } from "../../components/ui/NavIcons";
 import { Toaster } from "../../components/ui/Toaster";
 import { useToasts } from "../../components/ui/use-toasts";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
@@ -104,6 +106,13 @@ export function DocumentsWorkspace() {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
+        <Link
+          href="/chat"
+          className="inline-flex w-fit items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-sky-700 hover:bg-sky-50"
+        >
+          <ChatIcon />
+          Back to chat
+        </Link>
         <ServerStatusBanner isWakingUp={isSlow} />
         <UploadDropzone
           disabled={isUploading}
