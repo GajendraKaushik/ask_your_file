@@ -22,7 +22,7 @@ export function QuotaStatus() {
 
   if (error) return <span className="text-sm text-red-700">Usage unavailable</span>;
   return (
-    <span role="status" className="hidden text-sm text-slate-600 md:inline">
+    <span role="status" className="hidden whitespace-nowrap text-sm text-slate-600 md:inline">
       {line ?? "Loading usage…"}
     </span>
   );
