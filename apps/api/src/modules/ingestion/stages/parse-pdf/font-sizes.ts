@@ -5,6 +5,9 @@ export function roundFontSizeToHalfPoint(fontSize: number): number {
   return Math.round(fontSize * 2) / 2;
 }
 
+/** Heading and running-head sizes are judged against body text: this ratio marks "larger". */
+export const LARGER_THAN_BODY_RATIO = 1.15;
+
 /** The font size used for the most characters in the document. */
 export function findBodyFontSize(lines: TextLine[]): number {
   const charactersBySize = new Map<number, number>();

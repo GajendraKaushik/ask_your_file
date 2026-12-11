@@ -1,8 +1,8 @@
-import { findBodyFontSize, roundFontSizeToHalfPoint } from "./find-body-font-size.js";
+import { findBodyFontSize, LARGER_THAN_BODY_RATIO, roundFontSizeToHalfPoint } from "./font-sizes.js";
 import type { TextLine } from "./pdf-text-types.js";
 
 /** A line is a heading candidate when its text is at least this much larger than body text. */
-const MIN_HEADING_SIZE_RATIO = 1.15;
+const MIN_HEADING_SIZE_RATIO = LARGER_THAN_BODY_RATIO;
 const MAX_HEADING_CHARACTERS = 120;
 const MAX_HEADING_LEVELS = 3;
 

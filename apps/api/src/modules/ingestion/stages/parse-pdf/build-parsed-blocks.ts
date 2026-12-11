@@ -130,9 +130,7 @@ function buildPageBlocks(
     }
     const headingLevel = headingLevelOf(line);
     const continuesCarried =
-      carriedParagraph !== null &&
-      headingLevel === null &&
-      continuesOnNextPage(carriedParagraph, line);
+      carriedParagraph !== null && headingLevel === null && continuesOnNextPage(carriedParagraph, line);
     if (carriedParagraph && continuesCarried) {
       appendLineToBlock(carriedParagraph, line, page);
       paragraph = carriedParagraph;
