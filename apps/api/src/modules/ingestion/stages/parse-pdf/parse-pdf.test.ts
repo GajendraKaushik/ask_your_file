@@ -139,6 +139,30 @@ describe("parsePdf", () => {
     ]);
   });
 
+  it("keeps a wide table with two columns of prose-length cells as a table", async () => {
+    const rows = [
+      ["Feature included in the plan", "Description of what this covers"],
+      ["Unlimited storage for every user", "Documents are kept as long as the account exists."],
+      ["Priority support by email", "Replies are sent within one working day of the request."],
+    ];
+    const runs = rows.flatMap((row, rowIndex) =>
+      row.map((cell, column) => ({ text: cell, x: column === 0 ? 72 : 330, top: 100 + rowIndex * 15 })),
+    );
+    const [table] = (await parsePdf(await createTestPdf([{ runs }]))).blocks;
+    expect(table?.kind).toBe("table");
+    expect(table?.tableRows).toEqual(rows);
+  });
+
+  it("rejects a one-page scan whose only text is a repeated stamp in the footer", async () => {
+    const pdf = await createTestPdf([
+      {
+        hasScannedImage: true,
+        runs: [{ text: "Scanned by OfficeScan Pro - page 1", x: 72, top: 770, size: 8 }],
+      },
+    ]);
+    await expect(parsePdf(pdf)).rejects.toMatchObject({ code: "PDF_NO_TEXT_LAYER" });
+  });
+
   it("keeps numbered headings at the top of each page", async () => {
     const page = (step: number) => ({
       runs: [

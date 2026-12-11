@@ -4,6 +4,7 @@ import { buildParsedBlocks } from "./build-parsed-blocks.js";
 import { extractPdfPageText } from "./extract-pdf-page-text.js";
 import { createHeadingLevelLookup } from "./create-heading-level-lookup.js";
 import { groupTextItemsIntoLines } from "./group-text-items-into-lines.js";
+import { isInEdgeZone } from "./edge-zone.js";
 import type { PdfPageLines } from "./pdf-text-types.js";
 import { removeRepeatedHeadersAndFooters } from "./remove-repeated-headers-and-footers.js";
 import { splitTextColumns } from "./split-text-columns.js";
@@ -13,16 +14,19 @@ const MIN_TEXT_CHARACTERS_PER_PAGE = 20;
 /** More than this share of scanned pages means the document can't be read without OCR. */
 const MAX_SCANNED_PAGE_SHARE = 0.5;
 
-function countContentCharacters(page: PdfPageLines): number {
-  return page.lines.reduce((total, line) => total + line.text.trim().length, 0);
+/** Characters outside the header and footer zones, so a text stamp on a scan doesn't count. */
+function countBodyCharacters(page: PdfPageLines): number {
+  return page.lines
+    .filter((line) => !isInEdgeZone(line, page.height))
+    .reduce((total, line) => total + line.text.trim().length, 0);
 }
 
 /**
- * A scanned page is a picture with little or no text once running headers and stamps are gone.
- * A page with neither text nor a picture is simply blank and doesn't count.
+ * A scanned page is a picture with little or no body text. A page with neither text nor a
+ * picture is simply blank and doesn't count.
  */
 function isScannedPage(page: PdfPageLines): boolean {
-  return page.paintsImages && countContentCharacters(page) < MIN_TEXT_CHARACTERS_PER_PAGE;
+  return page.paintsImages && countBodyCharacters(page) < MIN_TEXT_CHARACTERS_PER_PAGE;
 }
 
 /**
@@ -40,13 +44,12 @@ export async function parsePdf(pdfBytes: Uint8Array): Promise<ParsedDocument> {
       paintsImages: page.paintsImages,
     }),
   );
-  const contentPages = removeRepeatedHeadersAndFooters(pagesWithLines);
-
-  const scannedPageNumbers = contentPages.filter(isScannedPage).map((page) => page.pageNumber);
-  if (scannedPageNumbers.length / pages.length > MAX_SCANNED_PAGE_SHARE) {
+  const scannedPageNumbers = pagesWithLines.filter(isScannedPage).map((page) => page.pageNumber);
+  if (pages.length === 0 || scannedPageNumbers.length / pages.length > MAX_SCANNED_PAGE_SHARE) {
     throw new IngestionError("PDF_NO_TEXT_LAYER", true);
   }
 
+  const contentPages = removeRepeatedHeadersAndFooters(pagesWithLines);
   const allLines = contentPages.flatMap((page) => page.lines);
   const headingLevelOf = createHeadingLevelLookup(allLines);
   const blocks = buildParsedBlocks(contentPages, headingLevelOf);

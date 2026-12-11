@@ -1,3 +1,4 @@
+import { detectTableRegions } from "./detect-table-regions.js";
 import type { LineSegment, PdfPageLines, TextLine } from "./pdf-text-types.js";
 
 /** The gutter between two text columns is searched for in this middle band of the page. */
@@ -7,12 +8,8 @@ const GUTTER_SEARCH_STEP_POINTS = 2;
 /** Full-width titles may cross the gutter; more crossings than this means one column. */
 const MAX_GUTTER_CROSSING_SHARE = 0.2;
 const MIN_LINES_PER_COLUMN = 2;
-/** Prose columns have long segments; table cells are short, so tables are not split. */
+/** Prose columns have long segments. A page that holds a table is never split into columns. */
 const MIN_COLUMN_SEGMENT_CHARACTERS = 25;
-
-interface Gutter {
-  x: number;
-}
 
 function crossesGutter(segment: LineSegment, gutterX: number): boolean {
   return segment.x < gutterX && segment.right > gutterX;
@@ -47,7 +44,7 @@ function findLeastCrossedPosition(segments: LineSegment[], pageWidth: number): n
 }
 
 /** Finds the empty vertical band between two prose columns, or null for a one-column page. */
-function findColumnGutter(page: PdfPageLines): Gutter | null {
+function findColumnGutter(page: PdfPageLines): number | null {
   const segments = page.lines.flatMap((line) => line.segments);
   if (segments.length === 0) return null;
   const x = findLeastCrossedPosition(segments, page.width);
@@ -60,7 +57,7 @@ function findColumnGutter(page: PdfPageLines): Gutter | null {
     right.length >= MIN_LINES_PER_COLUMN &&
     medianTextLength(left) >= MIN_COLUMN_SEGMENT_CHARACTERS &&
     medianTextLength(right) >= MIN_COLUMN_SEGMENT_CHARACTERS;
-  return isTwoColumn ? { x } : null;
+  return isTwoColumn ? x : null;
 }
 
 function toLineOfSegments(line: TextLine, segments: LineSegment[]): TextLine {
@@ -79,8 +76,9 @@ function toLineOfSegments(line: TextLine, segments: LineSegment[]): TextLine {
  * such as a full-width title, stay where they are and separate the column runs around them.
  */
 export function splitTextColumns(page: PdfPageLines): PdfPageLines {
-  const gutter = findColumnGutter(page);
-  if (!gutter) return page;
+  const gutterX = findColumnGutter(page);
+  if (gutterX === null) return page;
+  if (detectTableRegions(page.lines, page.width).length > 0) return page;
 
   const lines: TextLine[] = [];
   let leftColumn: TextLine[] = [];
@@ -92,13 +90,13 @@ export function splitTextColumns(page: PdfPageLines): PdfPageLines {
   };
 
   for (const line of page.lines) {
-    if (line.segments.some((segment) => crossesGutter(segment, gutter.x))) {
+    if (line.segments.some((segment) => crossesGutter(segment, gutterX))) {
       flushColumns();
       lines.push(line);
       continue;
     }
-    const leftSegments = line.segments.filter((segment) => segment.right <= gutter.x);
-    const rightSegments = line.segments.filter((segment) => segment.x >= gutter.x);
+    const leftSegments = line.segments.filter((segment) => segment.right <= gutterX);
+    const rightSegments = line.segments.filter((segment) => segment.x >= gutterX);
     if (leftSegments.length > 0) leftColumn.push(toLineOfSegments(line, leftSegments));
     if (rightSegments.length > 0) rightColumn.push(toLineOfSegments(line, rightSegments));
   }
