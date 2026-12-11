@@ -110,7 +110,7 @@ export function DocumentsWorkspace() {
       <div className="flex min-w-0 flex-col gap-3">
         <Link
           href="/chat"
-          className="inline-flex w-fit items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-sky-700 hover:bg-sky-50"
+          className="inline-flex items-center gap-2 self-center rounded-lg px-3 py-1.5 text-sm font-medium text-sky-700 hover:bg-sky-50"
         >
           <ChatIcon />
           Back to chat
@@ -121,7 +121,7 @@ export function DocumentsWorkspace() {
           progress={uploadProgress}
           onFileChosen={(file) => void handleFile(file)}
         />
-        <div className="flex justify-end">
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={() => void refresh()}
@@ -169,7 +169,7 @@ export function DocumentsWorkspace() {
             onDelete={() => setPendingDelete(selected)}
           />
         ) : (
-          <p className="text-sm text-slate-500">
+          <p className="text-center text-sm text-slate-500">
             Select a document to see its safety scan and actions.
           </p>
         )}
