@@ -16,6 +16,7 @@ import { computeSha256 } from "./compute-sha256.js";
 import {
   cancelDocumentUpload,
   findDocumentRow,
+  type DocumentRow,
   findStoredVersion,
   countCitingAnswers,
   countDocumentReferences,
@@ -32,7 +33,8 @@ import {
   storeDocumentFile,
   type VersionRef,
 } from "./documents.repository.js";
-import { toDocumentSummary } from "./to-document-summary.js";
+import { buildVersionLinks } from "../versions/version-links.js";
+import { toDocumentSummary, type DocumentSummaryBase } from "./to-document-summary.js";
 import { toDocumentTitle } from "./to-document-title.js";
 import { validateUploadedFile } from "./upload-validation.js";
 
@@ -72,6 +74,7 @@ export async function uploadDocument(
     upload.fileBuffer,
     upload.fileName,
   );
+  if (upload.replaceDocumentId) await requireReplaceableDocument(db, upload.replaceDocumentId);
   const registration = await registerDocumentUpload(db, {
     title: toDocumentTitle(upload.title ?? upload.fileName),
     sha256: computeSha256(upload.fileBuffer),
@@ -95,21 +98,45 @@ export async function uploadDocument(
     versionId: registration.versionId,
     versionNumber: registration.versionNumber,
     status: isReleased ? "queued" : "cancelled",
-    likelyPreviousVersionOf: null,
   };
+}
+
+/** A document that a newer one replaced stays replaced: a new version would make it searchable again. */
+async function requireReplaceableDocument(db: SupabaseClient, documentId: string): Promise<void> {
+  const row = await findDocumentRow(db, documentId);
+  if (row?.superseded_by_document_id) throw new AppError("DOCUMENT_NOT_REPLACEABLE");
 }
 
 export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary[]> {
   const rows = await listDocumentRows(db);
-  return rows.map(toDocumentSummary).filter((summary) => summary !== null);
+  return withVersionLinks(rows, rows.map(toDocumentSummary));
+}
+
+/** Links depend on every document the user has, so a single summary is built from the full list too. */
+function withVersionLinks(
+  rows: DocumentRow[],
+  summaries: (DocumentSummaryBase | null)[],
+): DocumentSummary[] {
+  const links = buildVersionLinks(rows);
+  return summaries.flatMap((summary) => {
+    if (!summary) return [];
+    const { likelyPreviousDocument, replacedDocument } = links.get(summary.id) ?? {
+      likelyPreviousDocument: null,
+      replacedDocument: null,
+    };
+    return [{ ...summary, likelyPreviousDocument, replacedDocument }];
+  });
 }
 
 export async function getDocument(
   db: SupabaseClient,
   documentId: string,
 ): Promise<DocumentSummary> {
-  const row = await findDocumentRow(db, documentId);
-  const summary = row ? toDocumentSummary(row) : null;
+  const rows = await listDocumentRows(db);
+  const summary = withVersionLinks(
+    rows,
+    rows.filter((row) => row.id === documentId).map(toDocumentSummary),
+  ).at(0);
   if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");
   return summary;
 }

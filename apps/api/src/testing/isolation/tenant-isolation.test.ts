@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { buildApp } from "../../app.js";
+import { computeMinHashSignature } from "../../core/similarity/minhash.js";
 import { loadConfig } from "../../core/config/load-config.js";
 import { createLogger } from "../../core/logger/create-logger.js";
 import { createUserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
@@ -494,5 +496,202 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
 
     const { data: left } = await fixture.admin.storage.from("documents").list(doomed.userId);
     expect(left ?? []).toEqual([]);
+  });
+
+  /** Seeds one searchable version directly, with the signature the indexing worker would store. */
+  async function seedVersion(
+    userId: string,
+    documentId: string,
+    versionNumber: number,
+    text: string,
+    isActive: boolean,
+  ): Promise<string> {
+    const versionId = randomUUID();
+    const { error: versionError } = await fixture.admin.from("document_versions").insert({
+      id: versionId,
+      document_id: documentId,
+      user_id: userId,
+      version_number: versionNumber,
+      storage_path: `${userId}/${documentId}/v${versionNumber}-${versionId}.txt`,
+      sha256: "0".repeat(64),
+      mime_type: "text/plain",
+      byte_size: text.length,
+      status: "ready",
+      is_active: isActive,
+      minhash_signature: computeMinHashSignature(text),
+    });
+    if (versionError) throw new Error(`could not seed version: ${versionError.message}`);
+    const { error: chunkError } = await fixture.admin.from("chunks").insert({
+      version_id: versionId,
+      document_id: documentId,
+      user_id: userId,
+      chunk_index: 0,
+      kind: "text",
+      heading_path: "Refunds",
+      content: text,
+      page_start: 1,
+      page_end: 1,
+      embedding: buildUniformTestEmbedding(),
+    });
+    if (chunkError) throw new Error(`could not seed chunk: ${chunkError.message}`);
+    return versionId;
+  }
+
+  async function seedDocument(userId: string, title: string, createdAt: string): Promise<string> {
+    const documentId = randomUUID();
+    const { error } = await fixture.admin
+      .from("documents")
+      .insert({ id: documentId, user_id: userId, title, created_at: createdAt });
+    if (error) throw new Error(`could not seed document: ${error.message}`);
+    return documentId;
+  }
+
+  const REFUND_V1 =
+    "Refunds are paid within thirty days of the return request. Shipping fees are not refunded. " +
+    "Refunds go back to the original payment method and never take longer than two weeks.";
+  const REFUND_V2 = REFUND_V1.replace("thirty days", "forty five days");
+
+  it("suggests an older policy as the previous version until the user keeps both", async () => {
+    const owner = await disposableTenant("version-keep");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+
+    const listed = await request(app).get("/documents").set("Authorization", auth);
+    const newerSummary = listed.body.documents.find((doc: { id: string }) => doc.id === newer);
+    expect(newerSummary.likelyPreviousDocument).toEqual({
+      documentId: older,
+      title: "Refund Policy v1.txt",
+    });
+
+    const keep = await request(app)
+      .post(`/documents/${newer}/keep-separate`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older });
+    expect(keep.status).toBe(204);
+    const afterKeep = await request(app).get("/documents").set("Authorization", auth);
+    const kept = afterKeep.body.documents.find((doc: { id: string }) => doc.id === newer);
+    expect(kept.likelyPreviousDocument).toBeNull();
+  });
+
+  it("replacing the previous version stops it being searchable and links the two documents", async () => {
+    const owner = await disposableTenant("version-replace");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+
+    const replace = await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older });
+    expect(replace.status).toBe(204);
+
+    const listed = await request(app).get("/documents").set("Authorization", auth);
+    const olderSummary = listed.body.documents.find((doc: { id: string }) => doc.id === older);
+    const newerSummary = listed.body.documents.find((doc: { id: string }) => doc.id === newer);
+    expect(olderSummary.activeVersion).toBeNull();
+    expect(newerSummary.replacedDocument).toEqual({
+      documentId: older,
+      title: "Refund Policy v1.txt",
+    });
+    expect(newerSummary.likelyPreviousDocument).toBeNull();
+  });
+
+  it("refuses to replace with a newer document, or from a document that is no longer searchable", async () => {
+    const owner = await disposableTenant("version-replace-guard");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+
+    const newerReplacesOlder = await request(app)
+      .post(`/documents/${older}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: newer });
+    expect(newerReplacesOlder.status).toBe(409);
+    expect(newerReplacesOlder.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+
+    await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older })
+      .expect(204);
+    const replacedAgain = await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older });
+    expect(replacedAgain.status).toBe(409);
+    expect(replacedAgain.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+  });
+
+  it("refuses a new version of a document that a newer one replaced, so it cannot become searchable again", async () => {
+    const owner = await disposableTenant("version-reupload");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+    await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older })
+      .expect(204);
+
+    const response = await request(app)
+      .post("/documents")
+      .set("Authorization", auth)
+      .field("replaceDocumentId", older)
+      .attach("file", Buffer.from("a new refund policy"), "refund-policy.txt");
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+  });
+
+  it("answers 404 when user B reads changes or decides on user A's document", async () => {
+    const app = buildRealApp();
+    const intruder = `Bearer ${fixture.tenantB.accessToken}`;
+    const changes = await request(app)
+      .get(`/documents/${fixture.tenantA.documentId}/changes`)
+      .set("Authorization", intruder);
+    expect(changes.status).toBe(404);
+
+    const decision = await request(app)
+      .post(`/documents/${fixture.tenantA.documentId}/replace-previous`)
+      .set("Authorization", intruder)
+      .send({ previousDocumentId: fixture.tenantB.documentId });
+    expect(decision.status).toBe(404);
+    expect(decision.body.code).toBe("DOCUMENT_NOT_FOUND");
+
+    const crossed = await request(app)
+      .post(`/documents/${fixture.tenantB.documentId}/keep-separate`)
+      .set("Authorization", intruder)
+      .send({ previousDocumentId: fixture.tenantA.documentId });
+    expect(crossed.status).toBe(404);
+  });
+
+  it("reports the section that changed between two versions of one document", async () => {
+    const owner = await disposableTenant("version-changes");
+    const documentId = await seedDocument(owner.userId, "Handbook.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, documentId, 1, "Paid within thirty days.", false);
+    await seedVersion(owner.userId, documentId, 2, "Paid within forty five days.", true);
+
+    const response = await request(buildRealApp())
+      .get(`/documents/${documentId}/changes`)
+      .set("Authorization", `Bearer ${owner.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.changes).toEqual({
+      previousVersionNumber: 1,
+      addedSections: [],
+      removedSections: [],
+      changedSections: ["Refunds"],
+    });
   });
 });

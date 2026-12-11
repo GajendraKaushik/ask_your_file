@@ -34,21 +34,25 @@ export interface VersionRow {
   change_summary: unknown;
   is_active: boolean;
   created_at: string;
+  minhash_signature: number[] | null;
 }
 
 export interface DocumentRow {
   id: string;
   title: string;
   created_at: string;
+  kept_separate_from: string[];
+  superseded_by_document_id: string | null;
   document_versions: VersionRow[];
 }
 
 const DOCUMENT_WITH_VERSIONS_COLUMNS =
-  "id, title, created_at, document_versions (id, version_number, status, failure_code, " +
-  "progress_percent, mime_type, page_count, trust_report, change_summary, is_active, created_at)";
+  "id, title, created_at, kept_separate_from, superseded_by_document_id, " +
+  "document_versions (id, version_number, status, failure_code, progress_percent, mime_type, " +
+  "page_count, trust_report, change_summary, is_active, created_at, minhash_signature)";
 
 /** Database functions raise business rules as SQLSTATE P0001 with an API error code as message. */
-function toAppErrorFromDatabase(error: PostgrestError): AppError {
+export function toAppErrorFromDatabase(error: PostgrestError): AppError {
   if (error.code === BUSINESS_RULE_SQLSTATE && isErrorCode(error.message)) {
     const existingDocumentId =
       error.message === "DUPLICATE_DOCUMENT" && error.details ? error.details : undefined;

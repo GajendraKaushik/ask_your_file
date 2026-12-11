@@ -1,11 +1,13 @@
 "use client";
 
-import type { DocumentSummary } from "@cwyd/shared";
+import type { DocumentLink, DocumentSummary } from "@cwyd/shared";
 import { useRef } from "react";
 import { Button } from "../../components/ui/Button";
 import { describeFailure } from "./document-status";
 import { StatusBadge } from "./StatusBadge";
 import { TrustCard } from "./TrustCard";
+import { VersionChangesPanel } from "./VersionChangesPanel";
+import { VersionPrompt } from "./VersionPrompt";
 
 interface DocumentDrawerProps {
   document: DocumentSummary;
@@ -13,6 +15,8 @@ interface DocumentDrawerProps {
   onClose: () => void;
   onReplace: (file: File) => void;
   onDelete: () => void;
+  onReplacePrevious: (previous: DocumentLink) => void;
+  onKeepBoth: (previous: DocumentLink) => void;
 }
 
 /** Details for one document: its state, the safety scan, and the actions that change it. */
@@ -22,11 +26,17 @@ export function DocumentDrawer({
   onClose,
   onReplace,
   onDelete,
+  onReplacePrevious,
+  onKeepBoth,
 }: DocumentDrawerProps) {
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const version = document.latestVersion;
   const isFailed = version.status === "failed";
-  const canReplace = version.status === "ready" || isFailed;
+  const isNotSearched = version.status === "ready" && document.activeVersion === null;
+  const canReplace = (version.status === "ready" && !isNotSearched) || isFailed;
+  const likelyPrevious = document.likelyPreviousDocument;
+  const replacedId = document.replacedDocument?.documentId ?? null;
+  const showsChanges = replacedId !== null || version.versionNumber > 1;
 
   return (
     <aside
@@ -65,6 +75,28 @@ export function DocumentDrawer({
         >
           {describeFailure(version)}
         </p>
+      )}
+      {isNotSearched && (
+        <p role="status" className="text-sm text-slate-600">
+          This document is not searched, because a newer document replaced it.
+        </p>
+      )}
+      {likelyPrevious && (
+        <VersionPrompt
+          previous={likelyPrevious}
+          isBusy={isBusy}
+          onReplace={() => onReplacePrevious(likelyPrevious)}
+          onKeepBoth={() => onKeepBoth(likelyPrevious)}
+        />
+      )}
+      {showsChanges && (
+        <VersionChangesPanel
+          key={document.id}
+          documentId={document.id}
+          previousDocumentId={replacedId}
+          comparedWithTitle={document.replacedDocument?.title ?? null}
+          versionKey={`${version.id}:${replacedId ?? ""}`}
+        />
       )}
       {version.trustReport && <TrustCard report={version.trustReport} />}
       <div className="flex flex-wrap gap-2">

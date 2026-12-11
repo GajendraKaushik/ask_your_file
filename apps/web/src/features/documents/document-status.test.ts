@@ -28,6 +28,8 @@ function documentWith(status: DocumentVersion["status"]): DocumentSummary {
     createdAt: "2026-12-11T10:00:00.000Z",
     activeVersion: null,
     latestVersion: version,
+    likelyPreviousDocument: null,
+    replacedDocument: null,
   };
 }
 

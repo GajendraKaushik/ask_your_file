@@ -27,8 +27,14 @@ function toDocumentVersion(row: VersionRow): DocumentVersion {
   });
 }
 
+/** The summary without version links, which need every document of the user (see documents.service). */
+export type DocumentSummaryBase = Omit<
+  DocumentSummary,
+  "likelyPreviousDocument" | "replacedDocument"
+>;
+
 /** Defensive: returns null for a document without versions, which registration never creates. */
-export function toDocumentSummary(row: DocumentRow): DocumentSummary | null {
+export function toDocumentSummary(row: DocumentRow): DocumentSummaryBase | null {
   const versionsNewestFirst = [...row.document_versions].sort(
     (left, right) => right.version_number - left.version_number,
   );

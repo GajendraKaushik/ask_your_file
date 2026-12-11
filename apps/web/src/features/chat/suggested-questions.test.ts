@@ -30,6 +30,8 @@ function documentWithQuestions(questions: string[]): DocumentSummary {
     createdAt: "2026-12-11T10:00:00.000Z",
     activeVersion: version,
     latestVersion: version,
+    likelyPreviousDocument: null,
+    replacedDocument: null,
   };
 }
 

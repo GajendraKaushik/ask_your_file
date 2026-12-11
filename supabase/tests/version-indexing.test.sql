@@ -109,8 +109,8 @@ select is((select status from public.document_versions
            where id = 'c1000000-0000-4000-8000-000000000002'), 'ready',
   'the activated version becomes ready');
 select is((select count(*) from public.chunks
-           where version_id = 'c1000000-0000-4000-8000-000000000001'), 0::bigint,
-  'the superseded version chunks are deleted');
+           where version_id = 'c1000000-0000-4000-8000-000000000001'), 1::bigint,
+  'the version it replaces keeps its chunks, so changes can be compared');
 
 select throws_ok(
   $$ select public.activate_document_version('c1000000-0000-4000-8000-000000000002',

@@ -1,5 +1,7 @@
 import {
   deletionReceiptSchema,
+  versionChangesResponseSchema,
+  type VersionChangeSummary,
   type DeletionReceipt,
   documentFileUrlResponseSchema,
   documentListResponseSchema,
@@ -10,6 +12,7 @@ import {
 } from "@cwyd/shared";
 import { ApiRequestError, ApiUnreachableError, codeFromErrorBody } from "../../lib/api/api-error";
 import { apiRequest } from "../../lib/api/api-request";
+import { sendJson } from "../../lib/api/send-json";
 import { sendWithSession } from "../../lib/api/send-with-session";
 import { throwIfResponseFailed } from "../../lib/api/throw-if-response-failed";
 import { publicEnv } from "../../lib/public-env";
@@ -98,4 +101,35 @@ export async function getDocumentFileUrl(
   );
   await throwIfResponseFailed(response);
   return documentFileUrlResponseSchema.parse(await response.json());
+}
+
+/** Compares the document's current version with an earlier document, or with the version before it when none is named. */
+export async function getDocumentChanges(
+  documentId: string,
+  previousDocumentId: string | null,
+): Promise<VersionChangeSummary | null> {
+  const query = previousDocumentId ? `?previousDocumentId=${previousDocumentId}` : "";
+  const response = await apiRequest(`/documents/${documentId}/changes${query}`);
+  await throwIfResponseFailed(response);
+  return versionChangesResponseSchema.parse(await response.json()).changes;
+}
+
+export async function keepDocumentSeparate(
+  documentId: string,
+  previousDocumentId: string,
+): Promise<void> {
+  const response = await sendJson(`/documents/${documentId}/keep-separate`, "POST", {
+    previousDocumentId,
+  });
+  await throwIfResponseFailed(response);
+}
+
+export async function replacePreviousDocument(
+  documentId: string,
+  previousDocumentId: string,
+): Promise<void> {
+  const response = await sendJson(`/documents/${documentId}/replace-previous`, "POST", {
+    previousDocumentId,
+  });
+  await throwIfResponseFailed(response);
 }

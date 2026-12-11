@@ -7,6 +7,7 @@ import { createDeletionFailureLogger } from "../../core/deletion/create-deletion
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
+import { parseDocumentId } from "./parse-document-id.js";
 import {
   deleteDocumentCompletely,
   getDocument,
@@ -22,8 +23,6 @@ const uploadFieldsSchema = z.object({
   title: z.string().trim().min(1).max(MAX_RAW_TITLE_LENGTH).optional(),
   replaceDocumentId: z.uuid().optional(),
 });
-
-const documentIdSchema = z.uuid();
 
 const fileUrlQuerySchema = z.object({
   versionNumber: z.coerce.number().int().positive().optional(),
@@ -47,12 +46,6 @@ const receiveSingleFile: RequestHandler = (request, response, next) => {
 };
 
 /** Ids that aren't UUIDs can't exist, so they are reported as "not found", never as 400. */
-function parseDocumentId(rawDocumentId: string | undefined): string {
-  const parsed = documentIdSchema.safeParse(rawDocumentId);
-  if (!parsed.success) throw new AppError("DOCUMENT_NOT_FOUND");
-  return parsed.data;
-}
-
 export function createDocumentsRouter(
   createUserDbClient: UserScopedDbClientFactory,
   logger: Logger,
