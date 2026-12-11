@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ParsedBlock, ParsedDocument } from "../../parsed-document.js";
-import { createTestPdf } from "../parse-pdf/create-test-pdf.js";
+import { createTestPdf } from "../../../../testing/create-test-pdf.js";
 import { parsePdf } from "../parse-pdf/parse-pdf.js";
 import { chunkParsedDocument } from "./chunk-parsed-document.js";
 
