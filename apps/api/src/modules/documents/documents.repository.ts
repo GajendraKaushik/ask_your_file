@@ -161,8 +161,11 @@ export async function removeDocumentFiles(
   if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
 }
 
-/** Versions and chunks go with the document through the foreign-key cascade. */
+/**
+ * The signed-in role may not delete table rows directly; the function checks ownership itself.
+ * Versions and chunks go with the document through the foreign-key cascade.
+ */
 export async function deleteDocumentRow(db: SupabaseClient, documentId: string): Promise<void> {
-  const { error } = await db.from("documents").delete().eq("id", documentId);
+  const { error } = await db.rpc("delete_owned_document", { p_document_id: documentId });
   if (error) throw toAppErrorFromDatabase(error);
 }
