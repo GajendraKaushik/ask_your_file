@@ -6,7 +6,7 @@ import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
 import {
-  deleteDocument,
+  deleteDocumentCompletely,
   getDocument,
   getDocumentFileUrl,
   listDocuments,
@@ -90,8 +90,7 @@ export function createDocumentsRouter(createUserDbClient: UserScopedDbClientFact
   router.delete("/documents/:documentId", async (request, response) => {
     const documentId = parseDocumentId(request.params.documentId);
     const db = createUserDbClient(getAuthContext(request).accessToken);
-    await deleteDocument(db, documentId);
-    response.status(204).end();
+    response.status(200).json(await deleteDocumentCompletely(db, documentId));
   });
 
   return router;

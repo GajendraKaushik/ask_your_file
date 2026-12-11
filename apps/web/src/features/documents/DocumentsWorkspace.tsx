@@ -55,8 +55,15 @@ export function DocumentsWorkspace() {
     if (!pendingDelete) return;
     setIsDeleting(true);
     try {
-      await deleteDocument(pendingDelete.id);
-      showToast(`Deleted “${pendingDelete.title}”.`, "success");
+      const receipt = await deleteDocument(pendingDelete.id);
+      if (receipt.remainingReferenceCount === 0) {
+        showToast(`Deleted “${pendingDelete.title}”.`, "success");
+      } else {
+        showToast(
+          `“${pendingDelete.title}” was not fully deleted yet. Delete it again to retry.`,
+          "error",
+        );
+      }
       setSelectedId(null);
       setPendingDelete(null);
       await refresh();

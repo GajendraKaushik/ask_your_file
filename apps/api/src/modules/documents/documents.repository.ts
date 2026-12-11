@@ -1,6 +1,9 @@
 import { DOCUMENTS_BUCKET, isErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
+import { countRowsWhere } from "../../core/supabase/count-rows.js";
+import type { DeletionCounts } from "../../core/deletion/deletion-counts.js";
+import { NOTHING_REMAINING } from "../../core/deletion/run-deletion-attempts.js";
 
 const BUSINESS_RULE_SQLSTATE = "P0001";
 
@@ -140,16 +143,96 @@ export async function findDocumentRow(
   return row as unknown as DocumentRow | null;
 }
 
-export async function listVersionStoragePaths(
+export interface VersionRef {
+  versionId: string;
+  storagePath: string;
+}
+
+export async function listVersionRefs(
   db: SupabaseClient,
   documentId: string,
-): Promise<string[]> {
+): Promise<VersionRef[]> {
   const { data, error } = await db
     .from("document_versions")
-    .select("storage_path")
+    .select("id, storage_path")
     .eq("document_id", documentId);
   if (error) throw toAppErrorFromDatabase(error);
-  return (data ?? []).map((row) => row.storage_path);
+  return (data ?? []).map((row) => ({ versionId: row.id, storagePath: row.storage_path }));
+}
+
+const STORAGE_LIST_LIMIT = 1000;
+
+/** How many of these files are still in storage, judged by listing each folder once. */
+export async function countExistingStoredFiles(
+  db: SupabaseClient,
+  storagePaths: string[],
+): Promise<number> {
+  const pathsByFolder = new Map<string, string[]>();
+  for (const storagePath of storagePaths) {
+    const folder = folderOf(storagePath);
+    pathsByFolder.set(folder, [...(pathsByFolder.get(folder) ?? []), storagePath]);
+  }
+  let existing = 0;
+  for (const [folder, paths] of pathsByFolder) {
+    const { data, error } = await db.storage
+      .from(DOCUMENTS_BUCKET)
+      .list(folder, { limit: STORAGE_LIST_LIMIT });
+    if (error)
+      throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
+    const names = new Set((data ?? []).map((entry) => entry.name));
+    existing += paths.filter((storagePath) => names.has(fileNameOf(storagePath))).length;
+  }
+  return existing;
+}
+
+function folderOf(storagePath: string): string {
+  const slash = storagePath.lastIndexOf("/");
+  return slash === -1 ? "" : storagePath.slice(0, slash);
+}
+
+function fileNameOf(storagePath: string): string {
+  return storagePath.slice(storagePath.lastIndexOf("/") + 1);
+}
+
+/** Answers that cite the document; what the deletion has to redact. */
+export async function countCitingAnswers(db: SupabaseClient, documentId: string): Promise<number> {
+  const { count, error } = await db
+    .from("messages")
+    .select("*", { count: "exact", head: true })
+    .contains("cited_document_ids", [documentId]);
+  if (error) throw toAppErrorFromDatabase(error);
+  return count ?? 0;
+}
+
+/**
+ * Everything the deletion must have removed. Ingestion jobs are not counted: the signed-in role cannot read
+ * that table, and each job is deleted with its version, which the version count already covers.
+ */
+export async function countDocumentReferences(
+  db: SupabaseClient,
+  documentId: string,
+  versions: VersionRef[],
+): Promise<DeletionCounts> {
+  return {
+    ...NOTHING_REMAINING,
+    documents: await countRowsWhere(db, "documents", "id", [documentId]),
+    versions: await countRowsWhere(db, "document_versions", "document_id", [documentId]),
+    chunks: await countRowsWhere(db, "chunks", "document_id", [documentId]),
+    citingAnswers: await countCitingAnswers(db, documentId),
+    storedFiles: await countExistingStoredFiles(
+      db,
+      versions.map((version) => version.storagePath),
+    ),
+  };
+}
+
+/** Replaces the answers that cited the document; the function checks the caller owns them. */
+export async function redactAnswersCitingDocument(
+  db: SupabaseClient,
+  documentId: string,
+): Promise<void> {
+  const { error } = await db.rpc("redact_answers_citing_document", { p_document_id: documentId });
+  if (error) throw toAppErrorFromDatabase(error);
 }
 
 export async function removeDocumentFiles(
