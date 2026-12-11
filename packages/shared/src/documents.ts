@@ -2,6 +2,8 @@ import { z } from "zod";
 import { ERROR_CODES } from "./errors.js";
 import { isoTimestampSchema } from "./iso-timestamp-schema.js";
 
+export const DOCUMENTS_BUCKET = "documents";
+
 export const SUPPORTED_MIME_TYPES = [
   "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

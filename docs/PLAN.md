@@ -243,16 +243,18 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-008: Ingestion job queue and worker
 `feature/CWYD-008_ingestion_worker` · P0 · 1h · deps: 007
 
-**Scope:** `createServiceDbClient()` (importable only from `modules/ingestion/worker` and `modules/account`, enforced by ESLint `no-restricted-imports`); a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `markJobProgress`, `markJobFailed` (user-facing reason + internal detail), and retries with backoff (max 3) for transient errors only. `recoverStaleJobs` runs on boot (`processing` > 10 min → re-queue). Jobs stuck in `awaiting_upload` for more than 10 minutes (the API stored the file but couldn't release the job) are released when the file exists, otherwise cancelled. Before parsing, the worker checks the downloaded file's SHA-256 and size against the version row (a user could swap the file while the version is still queued). The worker loop runs in-process on the free tier and can also be started standalone (`npm run worker`). The pipeline is a list of stages run by `runIngestionPipeline`.
+**Scope:** a Postgres-backed queue: `claimNextIngestionJob` (`FOR UPDATE SKIP LOCKED`), `recordIngestionFailure` (fenced by the claim's attempt number; user-facing code + internal detail), and retries with backoff (max 3 attempts) for transient errors only. `recoverStaleIngestionJobs` runs before the first claim and at least twice per stale window: `processing` > 10 min → re-queued, or failed once its attempts are used up. Jobs stuck in `awaiting_upload` for more than 10 minutes (the API stored the file but couldn't release the job) are released when the file exists, otherwise cancelled. Before parsing, `fetchVerifiedDocumentFile` checks the downloaded file's SHA-256 and size against the version row (a user could swap the file while the version is still queued) and that its path sits under the job's user folder. The worker loop itself is started from CWYD-013, the first task after which a version can be completed, together with `createServiceDbClient()` and its ESLint `no-restricted-imports` guard.
 
 **AC:** a crash mid-job never leaves a document stuck in `processing` forever; permanent errors (corrupt PDF) don't retry.
-**EC:** document deleted while its job runs → the worker detects it and stops without inserting chunks; two worker instances never claim the same job.
+**EC:** two worker instances never claim the same job; a late failure from a worker whose claim was taken over changes nothing.
 
 **Commits**
 - `CWYD-008 feat(ingestion): claim jobs with skip-locked postgres queue`
 - `CWYD-008 feat(ingestion): retry transient failures with capped backoff`
-- `CWYD-008 feat(ingestion): recover stale processing jobs on worker boot`
-- `CWYD-008 feat(ingestion): abort job when its document was deleted`
+- `CWYD-008 feat(ingestion): verify downloaded files against their registration`
+- `CWYD-008 docs(plan): start the worker once versions can be completed`
+
+Moved to CWYD-013: `markJobProgress` (refreshes `locked_at` so a long job is not recovered), `runIngestionPipeline` and the stage list, the still-processing check, and the EC "document deleted while its job runs → the worker stops without inserting chunks" with the commit "abort job when its document was deleted".
 
 ---
 
@@ -323,7 +325,7 @@ Each task lists its **branch**, **priority / estimate / dependencies**, **scope*
 ### CWYD-013: Embedding, indexing and version activation
 `feature/CWYD-013_embedding_indexing` · P0 · 1.5h · deps: 012, 003
 
-**Scope:** `loadEmbeddingModel` (lazy singleton, quantised `bge-small-en-v1.5`); `embedPassages` (batches of 32, prefix + normalisation); `saveVersionChunks` (insert as inactive); `activateDocumentVersion` (one transaction: new active, old superseded, old chunks deleted); progress updates.
+**Scope:** wire the worker: `runIngestionPipeline` (stages `(input, deps)`), `markJobProgress` (also refreshes `locked_at`), the deleted-document check before inserts, `createServiceDbClient()` (importable only from `modules/ingestion/worker`, `modules/account` and the two entry points, enforced by ESLint `no-restricted-imports`), `SUPABASE_SECRET_KEY` config, worker start in `server.ts` and `worker.ts`, progress updates and the still-processing check before writes. `loadEmbeddingModel` (lazy singleton, quantised `bge-small-en-v1.5`); `embedPassages` (batches of 32, prefix + normalisation); `saveVersionChunks` (insert as inactive); `activateDocumentVersion` (one transaction: new active, old superseded, old chunks deleted); progress updates.
 
 **AC:** while v2 is processing, questions still use v1; once v2 is ready, only v2 is searchable.
 **EC:** v2 fails → v1 stays active and the user sees "new version failed: reason"; v3 uploaded while v2 is still processing → v2 is cancelled; model download failure on cold start → retry, then a clear error.

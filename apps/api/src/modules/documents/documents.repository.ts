@@ -1,8 +1,7 @@
-import { isErrorCode, type SupportedMimeType } from "@cwyd/shared";
+import { DOCUMENTS_BUCKET, isErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
 
-const DOCUMENTS_BUCKET = "documents";
 const BUSINESS_RULE_SQLSTATE = "P0001";
 
 interface UploadRegistrationInput {
