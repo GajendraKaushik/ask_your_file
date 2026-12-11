@@ -15,7 +15,7 @@ import {
   type AnsweringDependencies,
   type RetrieveEvidence,
 } from "./answer-question.service.js";
-import { parseChatId } from "./chat-id.js";
+import { parseChatId } from "./parse-chat-id.js";
 import { createChatStore, type ChatStore } from "./chat-store.js";
 import type { LlmChain } from "../llm/create-fallback-llm-chain.js";
 

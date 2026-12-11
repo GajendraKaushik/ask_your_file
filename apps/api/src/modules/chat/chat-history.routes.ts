@@ -7,7 +7,7 @@ import { Router } from "express";
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
-import { parseChatId } from "./chat-id.js";
+import { parseChatId } from "./parse-chat-id.js";
 import {
   createChat,
   deleteChat,
