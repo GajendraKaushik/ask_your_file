@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Logger } from "pino";
+import { ClaimLostError } from "../claim-lost-error.js";
 import { IngestionError } from "../ingestion-error.js";
 import {
   claimNextIngestionJob,
@@ -18,7 +19,7 @@ interface IngestionWorkerOptions {
   staleAfterSeconds: number;
 }
 
-interface RunningIngestionWorker {
+export interface RunningIngestionWorker {
   /** Finishes the job in progress, then stops polling. */
   stop: () => Promise<void>;
 }
@@ -56,6 +57,10 @@ export function startIngestionWorker(options: IngestionWorkerOptions): RunningIn
   }
 
   async function recordFailure(job: ClaimedIngestionJob, error: unknown): Promise<void> {
+    if (error instanceof ClaimLostError) {
+      logger.info({ jobId: job.jobId, versionId: job.versionId }, "ingestion claim was taken over");
+      return;
+    }
     const ingestionError = toIngestionError(error);
     const retryAfterSeconds = ingestionError.isPermanent
       ? null

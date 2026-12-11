@@ -17,6 +17,7 @@ export const TEST_ENVIRONMENT: NodeJS.ProcessEnv = {
   WEB_ORIGINS: TEST_WEB_ORIGIN,
   SUPABASE_URL: "https://test-project.supabase.co",
   SUPABASE_PUBLISHABLE_KEY: "test-publishable-key",
+  SUPABASE_SECRET_KEY: "test-secret-key",
 };
 
 /** Accepts only TEST_ACCESS_TOKEN, as TEST_USER_ID. */

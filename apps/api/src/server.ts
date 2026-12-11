@@ -3,6 +3,7 @@ import { loadConfig } from "./core/config/load-config.js";
 import { createLogger } from "./core/logger/create-logger.js";
 import { createUserScopedDbClientFactory } from "./core/supabase/create-user-scoped-db-client-factory.js";
 import { createSupabaseAccessTokenVerifier } from "./modules/auth/create-supabase-access-token-verifier.js";
+import { startIngestionWorkerFromConfig } from "./modules/ingestion/worker/start-ingestion-worker-from-config.js";
 
 const SHUTDOWN_GRACE_PERIOD_MS = 10_000;
 
@@ -19,6 +20,8 @@ const app = buildApp({
   createUserDbClient: createUserScopedDbClientFactory(supabaseConnection),
 });
 
+const ingestionWorker = startIngestionWorkerFromConfig(config, logger);
+
 const server = app.listen(config.PORT, (error) => {
   if (error) {
     logger.fatal({ err: error, port: config.PORT }, "api failed to listen");
@@ -29,8 +32,8 @@ const server = app.listen(config.PORT, (error) => {
 
 function shutDownGracefully(signal: NodeJS.Signals): void {
   logger.info({ signal }, "shutting down");
-  server.close(() => process.exit(0));
   setTimeout(() => process.exit(1), SHUTDOWN_GRACE_PERIOD_MS).unref();
+  void ingestionWorker.stop().then(() => server.close(() => process.exit(0)));
 }
 
 process.on("SIGTERM", shutDownGracefully);

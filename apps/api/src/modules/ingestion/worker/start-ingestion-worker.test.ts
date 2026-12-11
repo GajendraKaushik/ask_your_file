@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createLogger } from "../../../core/logger/create-logger.js";
+import { ClaimLostError } from "../claim-lost-error.js";
 import { IngestionError } from "../ingestion-error.js";
 import * as queue from "../queue/ingestion-queue.repository.js";
 import { MAX_INGESTION_ATTEMPTS } from "./compute-retry-delay-seconds.js";
@@ -77,6 +78,13 @@ describe("startIngestionWorker", () => {
       errorDetail: "PDF_PASSWORD_PROTECTED",
       retryAfterSeconds: null,
     });
+  });
+
+  it("records nothing when another attempt has taken the job over", async () => {
+    await runWorkerOverOneJob(async () => {
+      throw new ClaimLostError();
+    });
+    expect(queue.recordIngestionFailure).not.toHaveBeenCalled();
   });
 
   it("schedules a retry for an unexpected error", async () => {

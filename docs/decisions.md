@@ -96,3 +96,31 @@ The same applies to creating and deleting documents: users may only rename them 
 **Why:** a line repeated on one or two pages is not evidence of a running head, and removing it would drop real content such as a "Page 1 of 2" line that a user might quote. Treating a list as a table keeps numbered steps readable as text.
 
 **Trade-off:** on documents of one or two pages a footer such as "Page 1 of 2" is kept in the text; a data table whose first column is numbered and which has no header label is read as text.
+
+---
+
+## D-010 · The heading path is embedded as a prefix and indexed (CWYD-013)
+
+**Decision:** each passage is embedded from its heading path followed by its text ("Refunds > Exceptions" on the first line), and the heading path is also indexed for keyword search through the chunk's `fts` column.
+
+**Why:** a passage that only says "within 14 days" can't be matched to a question about refunds on its own words; the heading supplies the topic. Both the vector and keyword searches use the same text, so they agree.
+
+**Trade-off:** a passage that repeats a heading embeds a little more noise into the vector. The eval harness (CWYD-022) should compare this against plain-text embedding before the threshold is fixed.
+
+## D-011 · Every write to a version is fenced by the job attempt that holds it (CWYD-013)
+
+**Decision:** chunk saves, the discard of a version's chunks and activation are database functions that take the job's attempt number. Each acts only while that attempt holds a job that is still processing, and the version is still processing. A worker that has lost its job gets `CLAIM_LOST` and changes nothing.
+
+Activation supersedes the previous version and deletes its chunks in one transaction. The discard deletes every chunk of the version when the claim is held, or when the version was cancelled. It never runs for a version that is already active.
+
+**Why:** a worker can stall past the stale-lock window while another attempt takes the job over. Without a fence, the old worker could delete the new attempt's chunks, or activate a version it no longer owns. A retry also has to clear partial chunks left by a crashed attempt, which only the claim holder may do.
+
+**Trade-off:** the fencing rules live in SQL and are tested with pgTAP. A worker that loses its job after its last check, but before its write, is still stopped by the database, not by the worker.
+
+## D-012 · Failures discard the attempt's chunks, and a missing embedding model is a transient error (CWYD-013)
+
+**Decision:** when a stage fails, the worker calls the fenced discard before rethrowing. The embedding model loads on the first batch. A failed load is forgotten, and the job fails with `EMBEDDING_MODEL_UNAVAILABLE` as a transient error, so the worker retries it with backoff. Once the attempts are used up, the version fails with the same code and a message that tells the user to upload the file again.
+
+**Why:** partial chunks from a failed attempt would otherwise stay in the table, and a retry would add duplicates. Loading the model at boot would slow every API start, and a download failure should not stop the API.
+
+**Trade-off:** the first job after a cold start can wait for the model download. A download that runs longer than the stale-lock window (600 s) can let another attempt take the job over; the fence then stops the slower worker from writing anything.
