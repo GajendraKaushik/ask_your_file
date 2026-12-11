@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Chat with your documents", template: "%s · Chat with your documents" },
+  title: { default: "Ask Your Files", template: "%s · Ask Your Files" },
   description:
     "Ask questions about your own documents and see exactly where every answer comes from.",
 };
