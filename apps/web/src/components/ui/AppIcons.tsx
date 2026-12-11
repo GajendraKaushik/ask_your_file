@@ -49,6 +49,18 @@ export function TrashIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Two arrows chasing each other, for reloading a list. */
+export function RefreshIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M21 12a9 9 0 0 1-15.5 6.2L3 16" />
+      <path d="M3 21v-5h5" />
+      <path d="M3 12a9 9 0 0 1 15.5-6.2L21 8" />
+      <path d="M21 3v5h-5" />
+    </OutlineIcon>
+  );
+}
+
 /** A page with a folded corner, for the documents section of the header. */
 export function DocumentIcon(props: SVGProps<SVGSVGElement>) {
   return (
