@@ -118,13 +118,6 @@ export function DocumentsWorkspace() {
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
-        <Link
-          href="/chat"
-          className="inline-flex items-center gap-2 self-center rounded-lg px-3 py-1.5 text-sm font-medium text-sky-700 hover:bg-sky-50"
-        >
-          <ChatIcon />
-          Back to chat
-        </Link>
         <ServerStatusBanner isWakingUp={isSlow} />
         <UploadDropzone
           disabled={isUploading}
@@ -168,6 +161,13 @@ export function DocumentsWorkspace() {
             onSelect={(documentId) => setSelectedId(documentId)}
           />
         )}
+        <Link
+          href="/chat"
+          className="inline-flex items-center gap-2 self-center rounded-lg px-3 py-1.5 text-sm font-medium text-sky-700 hover:bg-sky-50"
+        >
+          <ChatIcon />
+          Back to chat
+        </Link>
       </div>
       <div className="min-w-0">
         {selected ? (
