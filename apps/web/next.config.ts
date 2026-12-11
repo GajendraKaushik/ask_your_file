@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   transpilePackages: ["@cwyd/shared"],
+  // The shared package imports its own files as "./x.js" (the Node ESM convention); webpack must look for the .ts source.
+  webpack: (config) => {
+    config.resolve.extensionAlias = { ".js": [".ts", ".tsx", ".js"] };
+    return config;
+  },
 };
 
 export default nextConfig;
