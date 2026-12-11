@@ -4,9 +4,12 @@ import { isoTimestampSchema } from "./iso-timestamp-schema.js";
 
 export const DOCUMENTS_BUCKET = "documents";
 
+export const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 export const SUPPORTED_MIME_TYPES = [
   "application/pdf",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  DOCX_MIME_TYPE,
   "text/plain",
   "text/markdown",
 ] as const;
