@@ -1,0 +1,19 @@
+import { Router } from "express";
+import type { AppConfig } from "../../core/config/load-config.js";
+import { createServiceDbClient } from "../../core/supabase/create-service-db-client.js";
+import { getAuthContext } from "../auth/require-auth.js";
+import { deleteAccount } from "./account.service.js";
+
+/** The only route that uses the service client on a request path; the user id still comes only from the verified token. */
+export function createAccountRouter(config: AppConfig): Router {
+  const router = Router();
+  const db = createServiceDbClient({
+    supabaseUrl: config.SUPABASE_URL,
+    supabaseSecretKey: config.SUPABASE_SECRET_KEY,
+  });
+  router.delete("/account", async (request, response) => {
+    const { userId } = getAuthContext(request);
+    response.status(200).json(await deleteAccount(db, userId));
+  });
+  return router;
+}
