@@ -15,7 +15,7 @@ export default async function SignedInLayout({ children }: { children: ReactNode
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-2">
         <div className="flex items-center gap-4">
-          <span className="font-semibold text-slate-900">Chat with your documents</span>
+          <span className="font-semibold text-teal-700">Ask Your Files</span>
           <nav aria-label="Main" className="flex gap-2 text-sm font-medium">
             <Link
               href="/chat"
