@@ -1,4 +1,4 @@
-import { SUPPORTED_MIME_TYPES, type SupportedMimeType } from "@cwyd/shared";
+import { SUPPORTED_MIME_TYPES, type ErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { IngestionError } from "../ingestion-error.js";
 
@@ -61,12 +61,20 @@ export async function claimNextIngestionJob(db: SupabaseClient): Promise<Claimed
   return row ? toClaimedJob(row) : null;
 }
 
+/** Records a failed attempt. The attempt number fences the write against a newer claim. */
 export async function recordIngestionFailure(
   db: SupabaseClient,
-  failure: { jobId: string; failureCode: string; errorDetail: string; retryAfterSeconds: number | null },
+  failure: {
+    jobId: string;
+    attempt: number;
+    failureCode: ErrorCode;
+    errorDetail: string;
+    retryAfterSeconds: number | null;
+  },
 ): Promise<void> {
   const { error } = await db.rpc("record_ingestion_failure", {
     p_job_id: failure.jobId,
+    p_attempt: failure.attempt,
     p_failure_code: failure.failureCode,
     p_error_detail: failure.errorDetail,
     p_retry_after_seconds: failure.retryAfterSeconds,
@@ -76,10 +84,11 @@ export async function recordIngestionFailure(
 
 export async function recoverStaleIngestionJobs(
   db: SupabaseClient,
-  staleAfterSeconds: number,
+  recovery: { staleAfterSeconds: number; maxAttempts: number },
 ): Promise<number> {
   const { data: recoveredCount, error } = await db.rpc("recover_stale_ingestion_jobs", {
-    p_stale_after_seconds: staleAfterSeconds,
+    p_stale_after_seconds: recovery.staleAfterSeconds,
+    p_max_attempts: recovery.maxAttempts,
   });
   throwIfDatabaseFailed(error, "recover stale jobs");
   return Number(recoveredCount ?? 0);

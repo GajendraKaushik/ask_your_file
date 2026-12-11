@@ -7,7 +7,7 @@ import {
   recoverStaleIngestionJobs,
   type ClaimedIngestionJob,
 } from "../queue/ingestion-queue.repository.js";
-import { computeRetryDelaySeconds } from "./compute-retry-delay-seconds.js";
+import { computeRetryDelaySeconds, MAX_INGESTION_ATTEMPTS } from "./compute-retry-delay-seconds.js";
 
 interface IngestionWorkerOptions {
   /** Service-role client: the worker reads every user's queue, filtering by each job's user. */
@@ -37,11 +37,23 @@ const sleep = (milliseconds: number) =>
 /**
  * Polls the queue one job at a time. Every failure is recorded on the job: permanent ones fail
  * the version with a user-facing code, transient ones are retried with backoff. Stale jobs are
- * recovered when the worker starts and on every idle poll.
+ * recovered before the first claim and then at least twice per stale window, so a busy queue
+ * is recovered as well as an idle one.
  */
 export function startIngestionWorker(options: IngestionWorkerOptions): RunningIngestionWorker {
   const { db, logger, processJob, pollIntervalMs, staleAfterSeconds } = options;
+  const recoveryIntervalMs = (staleAfterSeconds * 1000) / 2;
   let isStopping = false;
+  let lastRecoveryAt = Number.NEGATIVE_INFINITY;
+
+  async function recoverIfDue(): Promise<void> {
+    if (Date.now() - lastRecoveryAt < recoveryIntervalMs) return;
+    lastRecoveryAt = Date.now();
+    await recoverStaleIngestionJobs(db, {
+      staleAfterSeconds,
+      maxAttempts: MAX_INGESTION_ATTEMPTS,
+    });
+  }
 
   async function recordFailure(job: ClaimedIngestionJob, error: unknown): Promise<void> {
     const ingestionError = toIngestionError(error);
@@ -52,6 +64,7 @@ export function startIngestionWorker(options: IngestionWorkerOptions): RunningIn
     );
     await recordIngestionFailure(db, {
       jobId: job.jobId,
+      attempt: job.attempts,
       failureCode: ingestionError.code,
       errorDetail: ingestionError.message,
       retryAfterSeconds,
@@ -73,11 +86,9 @@ export function startIngestionWorker(options: IngestionWorkerOptions): RunningIn
   async function pollUntilStopped(): Promise<void> {
     while (!isStopping) {
       try {
+        await recoverIfDue();
         const didWork = await runOnce();
-        if (!didWork) {
-          await recoverStaleIngestionJobs(db, staleAfterSeconds);
-          await sleep(pollIntervalMs);
-        }
+        if (!didWork) await sleep(pollIntervalMs);
       } catch (error) {
         logger.error({ err: error }, "ingestion worker poll failed");
         await sleep(pollIntervalMs);
