@@ -85,7 +85,11 @@ export function useChatThread(onChatsChanged: () => void): ChatThreadState {
       const existingId = activeChatIdRef.current;
       if (existingId) return existingId;
       const chat = await createChat();
-      if (selection !== selectionRef.current) return chat.id;
+      if (selection !== selectionRef.current) {
+        await deleteChat(chat.id).catch(() => undefined);
+        onChatsChanged();
+        return chat.id;
+      }
       await renameChat(
         chat.id,
         Array.from(question).slice(0, TITLE_FROM_QUESTION_LENGTH).join(""),
