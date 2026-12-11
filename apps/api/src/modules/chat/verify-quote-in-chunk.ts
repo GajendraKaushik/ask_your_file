@@ -36,6 +36,60 @@ function normaliseForComparison(text: string): string {
     .trim();
 }
 
+export interface QuoteRange {
+  charStart: number;
+  charEnd: number;
+}
+
+/**
+ * Where an exact, whole-word quote sits in the raw chunk text, or null. Fuzzy matches have no exact
+ * position, so they get no range and their claims are shown without a highlight.
+ */
+export function locateQuoteInChunk(quote: string, chunkContent: string): QuoteRange | null {
+  const needle = normaliseForComparison(quote);
+  if (needle.length === 0) return null;
+  const normalised = normaliseWithRawOffsets(chunkContent);
+  const at = ` ${normalised.text} `.indexOf(` ${needle} `);
+  if (at < 0) return null;
+  const textStart = at;
+  const textEnd = at + needle.length;
+  return {
+    charStart: normalised.rawStarts[textStart] ?? 0,
+    charEnd: normalised.rawEnds[textEnd - 1] ?? 0,
+  };
+}
+
+interface NormalisedWithOffsets {
+  text: string;
+  rawStarts: number[];
+  rawEnds: number[];
+}
+
+/** The same rules as normaliseForComparison, recording for each kept character where it came from. */
+function normaliseWithRawOffsets(raw: string): NormalisedWithOffsets {
+  const result: NormalisedWithOffsets = { text: "", rawStarts: [], rawEnds: [] };
+  let lastWasSpace = true;
+  let rawIndex = 0;
+  for (const char of raw) {
+    const rawEnd = rawIndex + char.length;
+    for (const piece of char.normalize("NFKC").toLowerCase()) {
+      const isSeparator = /[\p{P}\p{S}\s]/u.test(piece);
+      if (isSeparator && lastWasSpace) continue;
+      result.text += isSeparator ? " " : piece;
+      result.rawStarts.push(rawIndex);
+      result.rawEnds.push(rawEnd);
+      lastWasSpace = isSeparator;
+    }
+    rawIndex = rawEnd;
+  }
+  if (result.text.endsWith(" ")) {
+    result.text = result.text.slice(0, -1);
+    result.rawStarts.pop();
+    result.rawEnds.pop();
+  }
+  return result;
+}
+
 /** True only when the quote appears in the chunk, as whole words, or with close similarity and the same figures and negations. */
 export function verifyQuoteInChunk(quote: string, chunkContent: string): boolean {
   const needle = normaliseForComparison(quote);
