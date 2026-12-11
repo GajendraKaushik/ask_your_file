@@ -1,6 +1,10 @@
 import type { VersionSection } from "./build-version-sections.js";
 
-/** Two sections whose text is this alike under a new heading are treated as the same section, renamed. */
+/**
+ * Two sections this alike under a new heading are treated as the same section, renamed. Calibrated on
+ * eval/section-pairs.json: renamed sections score 0.95 and above, and unrelated sections or sections that
+ * differ only by a figure score 0.88 and below.
+ */
 const RENAMED_SECTION_SIMILARITY = 0.9;
 
 interface SectionChanges {
