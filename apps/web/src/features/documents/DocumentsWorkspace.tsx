@@ -1,0 +1,133 @@
+"use client";
+
+import type { DocumentSummary } from "@cwyd/shared";
+import { useState } from "react";
+import { Toaster } from "../../components/ui/Toaster";
+import { useToasts } from "../../components/ui/use-toasts";
+import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
+import { redirectToSignIn } from "../../lib/api/api-request";
+import { deleteDocument, uploadDocument } from "./documents-api";
+import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
+import { DocumentDrawer } from "./DocumentDrawer";
+import { DocumentList } from "./DocumentList";
+import { findUploadProblem } from "./validate-upload-file";
+import { ServerStatusBanner } from "./ServerStatusBanner";
+import { UploadDropzone } from "./UploadDropzone";
+import { useDocuments } from "./use-documents";
+import { ERROR_MESSAGES } from "@cwyd/shared";
+
+export function DocumentsWorkspace() {
+  const { documents, loadError, isSlow, refresh } = useDocuments();
+  const { toasts, showToast } = useToasts();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<DocumentSummary | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const selected = documents?.find((document) => document.id === selectedId) ?? null;
+  const isUploading = uploadProgress !== null;
+
+  async function handleFile(file: File, replaceDocumentId?: string) {
+    const problem = findUploadProblem(file);
+    if (problem) {
+      showToast(ERROR_MESSAGES[problem], "error");
+      return;
+    }
+    setUploadProgress(0);
+    try {
+      await uploadDocument(file, { replaceDocumentId, onProgress: setUploadProgress });
+      showToast(
+        replaceDocumentId
+          ? "New version uploaded. It will be ready shortly."
+          : "Uploaded. Processing has started.",
+        "success",
+      );
+      await refresh();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) return redirectToSignIn();
+      showToast(messageForError(error), "error");
+    } finally {
+      setUploadProgress(null);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteDocument(pendingDelete.id);
+      showToast(`Deleted “${pendingDelete.title}”.`, "success");
+      setSelectedId(null);
+      setPendingDelete(null);
+      await refresh();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) return redirectToSignIn();
+      showToast(messageForError(error), "error");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-3">
+        <ServerStatusBanner isWakingUp={isSlow} />
+        <UploadDropzone
+          disabled={isUploading}
+          progress={uploadProgress}
+          onFileChosen={(file) => void handleFile(file)}
+        />
+        {loadError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+          >
+            <span>{loadError}</span>
+            <button type="button" onClick={() => void refresh()} className="font-medium underline">
+              Try again
+            </button>
+          </div>
+        )}
+        {documents === null && !loadError && (
+          <p className="text-sm text-slate-600">Loading your documents…</p>
+        )}
+        {documents?.length === 0 && (
+          <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
+            No documents yet. Upload one to start asking questions about it.
+          </p>
+        )}
+        {documents && documents.length > 0 && (
+          <DocumentList
+            documents={documents}
+            selectedId={selectedId}
+            onSelect={(documentId) => setSelectedId(documentId)}
+          />
+        )}
+      </div>
+      <div className="min-w-0">
+        {selected ? (
+          <DocumentDrawer
+            document={selected}
+            isBusy={isUploading || isDeleting}
+            onClose={() => setSelectedId(null)}
+            onReplace={(file) => void handleFile(file, selected.id)}
+            onDelete={() => setPendingDelete(selected)}
+          />
+        ) : (
+          <p className="text-sm text-slate-500">
+            Select a document to see its safety scan and actions.
+          </p>
+        )}
+      </div>
+      {pendingDelete && (
+        <DeleteDocumentDialog
+          title={pendingDelete.title}
+          isDeleting={isDeleting}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+      <Toaster toasts={toasts} />
+    </div>
+  );
+}

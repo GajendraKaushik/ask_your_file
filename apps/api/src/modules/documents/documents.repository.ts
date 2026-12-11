@@ -139,3 +139,30 @@ export async function findDocumentRow(
   if (error) throw toAppErrorFromDatabase(error);
   return row as unknown as DocumentRow | null;
 }
+
+export async function listVersionStoragePaths(
+  db: SupabaseClient,
+  documentId: string,
+): Promise<string[]> {
+  const { data, error } = await db
+    .from("document_versions")
+    .select("storage_path")
+    .eq("document_id", documentId);
+  if (error) throw toAppErrorFromDatabase(error);
+  return (data ?? []).map((row) => row.storage_path);
+}
+
+export async function removeDocumentFiles(
+  db: SupabaseClient,
+  storagePaths: string[],
+): Promise<void> {
+  if (storagePaths.length === 0) return;
+  const { error } = await db.storage.from(DOCUMENTS_BUCKET).remove(storagePaths);
+  if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
+}
+
+/** Versions and chunks go with the document through the foreign-key cascade. */
+export async function deleteDocumentRow(db: SupabaseClient, documentId: string): Promise<void> {
+  const { error } = await db.from("documents").delete().eq("id", documentId);
+  if (error) throw toAppErrorFromDatabase(error);
+}

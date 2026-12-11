@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, Ref } from "react";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
@@ -12,6 +12,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   isLoading?: boolean;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({

@@ -4,11 +4,14 @@ import { AppError } from "../../core/errors/app-error.js";
 import { computeSha256 } from "./compute-sha256.js";
 import {
   cancelDocumentUpload,
+  deleteDocumentRow,
   findDocumentRow,
   listDocumentRows,
+  listVersionStoragePaths,
   markDocumentUploadComplete,
   registerDocumentUpload,
   removeDocumentFile,
+  removeDocumentFiles,
   storeDocumentFile,
 } from "./documents.repository.js";
 import { toDocumentSummary } from "./to-document-summary.js";
@@ -91,4 +94,14 @@ export async function getDocument(
   const summary = row ? toDocumentSummary(row) : null;
   if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");
   return summary;
+}
+
+/**
+ * Removes the stored files first, then the rows. If the rows cannot be removed, the document is still
+ * there and the same delete can be repeated, so nothing is left unreachable.
+ */
+export async function deleteDocument(db: SupabaseClient, documentId: string): Promise<void> {
+  await getDocument(db, documentId);
+  await removeDocumentFiles(db, await listVersionStoragePaths(db, documentId));
+  await deleteDocumentRow(db, documentId);
 }
