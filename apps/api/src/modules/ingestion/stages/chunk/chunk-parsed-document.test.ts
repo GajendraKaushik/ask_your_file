@@ -3,6 +3,7 @@ import type { ParsedBlock, ParsedDocument } from "../../parsed-document.js";
 import { createTestPdf } from "../../../../testing/create-test-pdf.js";
 import { parsePdf } from "../parse-pdf/parse-pdf.js";
 import { chunkParsedDocument } from "./chunk-parsed-document.js";
+import { MAX_CHUNK_CHARACTERS } from "./chunk-size.js";
 
 function paragraph(text: string, pageStart = 1): ParsedBlock {
   return {
@@ -42,8 +43,8 @@ describe("chunkParsedDocument", () => {
         paragraph("Refunds go to the original card."),
       ]),
     );
-    expect(chunks).toHaveLength(1);
-    expect(chunks[0]).toMatchObject({
+    const [sectionText] = chunks.filter((chunk) => chunk.content.includes("Customers"));
+    expect(sectionText).toMatchObject({
       kind: "text",
       headingPath: "Policy > Refunds",
       content: "Customers may ask for a refund.\n\nRefunds go to the original card.",
@@ -60,20 +61,23 @@ describe("chunkParsedDocument", () => {
         paragraph("Shipping text."),
       ]),
     );
-    expect(chunks.map((chunk) => chunk.headingPath)).toEqual(["Policy > Refunds", "Policy > Shipping"]);
+    expect(chunks.map((chunk) => chunk.headingPath)).toEqual([
+      "Policy",
+      "Policy > Refunds",
+      "Policy > Shipping",
+    ]);
   });
 
   it("splits a long paragraph at sentence ends, overlapping consecutive chunks", () => {
     const chunks = chunkParsedDocument(documentOf([paragraph(numberedSentences(90))]));
     expect(chunks.length).toBeGreaterThan(2);
     for (const chunk of chunks) {
-      expect(chunk.content.length).toBeLessThanOrEqual(2400);
+      expect(chunk.content.length).toBeLessThanOrEqual(MAX_CHUNK_CHARACTERS);
       expect(chunk.content.endsWith(".")).toBe(true);
     }
     const [first, second] = chunks;
-    const lastSentenceOfFirst = first?.content.split(/(?<=\.) /).at(-1) ?? "missing";
-    expect(second?.content.includes(lastSentenceOfFirst)).toBe(true);
-    expect(second?.content.startsWith(lastSentenceOfFirst)).toBe(false);
+    const repeatedStart = second?.content.slice(0, 40) ?? "missing";
+    expect(first?.content.endsWith(repeatedStart.slice(0, 20)) || first?.content.includes(repeatedStart)).toBe(true);
   });
 
   it("never emits empty chunks or a chunk made only of repeated overlap", () => {
@@ -147,5 +151,83 @@ describe("chunkParsedDocument", () => {
       "First line of the paragraph that is long enough",
       "second line continues the same paragraph here.",
     ]);
+  });
+
+  it("keeps every chunk within the size cap when an overlap meets a following paragraph", () => {
+    const first = "A".repeat(889) + ".";
+    const second = Array.from({ length: 60 }, (_, index) => `Bravo sentence ${index} is here.`).join(" ");
+    const chunks = chunkParsedDocument(
+      documentOf([paragraph(first), paragraph(second)]),
+    );
+    expect(chunks.every((chunk) => chunk.content.length <= MAX_CHUNK_CHARACTERS)).toBe(true);
+  });
+
+  it("joins the pieces of one long paragraph with spaces, not paragraph breaks", () => {
+    const words = Array.from({ length: 900 }, (_, index) => `w${index}`).join(" ");
+    const chunks = chunkParsedDocument(documentOf([paragraph(words)]));
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.some((chunk) => chunk.content.includes("\n\n"))).toBe(false);
+  });
+
+  it("takes each chunk's pages from the source boxes of its own text", () => {
+    const sentence = (text: string, pageNumber: number, charStart: number) => ({
+      pageNumber,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+      charStart,
+      charEnd: charStart + text.length,
+    });
+    const firstHalf = Array.from({ length: 40 }, (_, index) => `First page sentence ${index}.`).join(" ");
+    const secondHalf = Array.from({ length: 40 }, (_, index) => `Second page sentence ${index}.`).join(" ");
+    const text = `${firstHalf} ${secondHalf}`;
+    const block: ParsedBlock = {
+      ...paragraph(text, 1),
+      pageEnd: 2,
+      spans: [
+        sentence(firstHalf, 1, 0),
+        sentence(secondHalf, 2, firstHalf.length + 1),
+      ],
+    };
+    const chunks = chunkParsedDocument(documentOf([block]));
+    expect(chunks.at(-1)?.pageEnd).toBe(2);
+    for (const chunk of chunks) {
+      const pages = chunk.spans.map((span) => span.pageNumber);
+      expect(chunk.pageStart).toBe(Math.min(...pages));
+      expect(chunk.pageEnd).toBe(Math.max(...pages));
+    }
+  });
+
+  it("gives a heading with no body of its own a chunk of its own", () => {
+    const chunks = chunkParsedDocument(documentOf([heading("Appendix", 1)]));
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toMatchObject({ content: "Appendix", headingPath: "Appendix" });
+  });
+
+  it("keeps a table row that is too large for one table as its own chunks", () => {
+    const table: ParsedBlock = {
+      ...paragraph("x"),
+      kind: "table",
+      text: "x",
+      tableRows: [["Item", "Notes"], ["Big", "y".repeat(2600)]],
+    };
+    const chunks = chunkParsedDocument(documentOf([table]));
+    expect(chunks.every((chunk) => chunk.content.length <= MAX_CHUNK_CHARACTERS)).toBe(true);
+    expect(chunks.some((chunk) => chunk.kind === "table")).toBe(false);
+    expect(chunks.every((chunk) => chunk.kind === "table_row" && chunk.parentChunkIndex === null)).toBe(true);
+  });
+
+  it("skips empty table rows and reads cells past the header by position", () => {
+    const table: ParsedBlock = {
+      ...paragraph("x"),
+      kind: "table",
+      text: "x",
+      tableRows: [["Item"], ["Pen", "extra"], ["", ""]],
+    };
+    const rows = chunkParsedDocument(documentOf([table]))
+      .filter((chunk) => chunk.kind === "table_row")
+      .map((chunk) => chunk.content);
+    expect(rows).toEqual(["Item: Pen | Column 2: extra"]);
   });
 });

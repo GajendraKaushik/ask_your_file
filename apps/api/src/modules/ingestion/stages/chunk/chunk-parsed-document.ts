@@ -1,19 +1,23 @@
-import type { ParsedBlock, ParsedDocument } from "../../parsed-document.js";
+import type { ParsedBlock, ParsedDocument, SourceSpan } from "../../parsed-document.js";
+import { MAX_CHUNK_CHARACTERS, OVERLAP_RATIO } from "./chunk-size.js";
 import type { ChunkKind, DocumentChunk } from "./document-chunk.js";
-import { tokensToCharacters } from "./estimate-token-count.js";
 import { joinLocatedTexts, sliceLocatedText, type LocatedText } from "./located-text.js";
 import { splitIntoPieces } from "./split-into-pieces.js";
 import { splitTableBlock } from "./split-table-block.js";
 
-const TARGET_CHUNK_CHARACTERS = tokensToCharacters(500);
-const OVERLAP_CHARACTERS = Math.round(TARGET_CHUNK_CHARACTERS * 0.15);
+const OVERLAP_CHARACTERS = Math.round(MAX_CHUNK_CHARACTERS * OVERLAP_RATIO);
 const PARAGRAPH_SEPARATOR = "\n\n";
+const SENTENCE_SEPARATOR = " ";
 
-interface BufferedText extends LocatedText {
+interface PageRange {
   pageStart: number;
   pageEnd: number;
-  /** Text repeated from the previous chunk; a buffer holding only this is never emitted. */
-  isOverlap?: boolean;
+}
+
+/** Text waiting to become a chunk. `startsBlock` marks where a new paragraph begins. */
+interface BufferedPart extends LocatedText, PageRange {
+  startsBlock: boolean;
+  isOverlap: boolean;
 }
 
 interface HeadingEntry {
@@ -21,9 +25,38 @@ interface HeadingEntry {
   text: string;
 }
 
-/** The trailing ~15% of a chunk, starting at a sentence (or word) boundary, to repeat next. */
-function takeOverlap(chunk: BufferedText): BufferedText | null {
-  const earliestStart = Math.max(0, chunk.text.length - OVERLAP_CHARACTERS);
+/** The pages a text's own source boxes cover, or the fallback when it has none. */
+function pageRangeOf(located: LocatedText, fallback: PageRange): PageRange {
+  const pages = located.spans.map((span: SourceSpan) => span.pageNumber);
+  if (pages.length === 0) return fallback;
+  return { pageStart: Math.min(...pages), pageEnd: Math.max(...pages) };
+}
+
+function rangeOfParts(parts: PageRange[]): PageRange {
+  return {
+    pageStart: Math.min(...parts.map((part) => part.pageStart)),
+    pageEnd: Math.max(...parts.map((part) => part.pageEnd)),
+  };
+}
+
+/** Joins buffered parts: a new block starts a paragraph, a split inside one continues it. */
+function joinParts(parts: BufferedPart[]): LocatedText {
+  return parts.reduce<LocatedText>(
+    (joined, part) =>
+      joinLocatedTexts(
+        [joined, part],
+        joined.text.length === 0 ? "" : part.startsBlock ? PARAGRAPH_SEPARATOR : SENTENCE_SEPARATOR,
+      ),
+    { text: "", spans: [] },
+  );
+}
+
+/**
+ * The tail of a chunk, starting at a sentence (or word) boundary, to repeat in the next chunk.
+ * It is at most `limit` characters, so the next chunk still fits the cap.
+ */
+function takeOverlap(chunk: LocatedText, fallback: PageRange, limit: number): BufferedPart | null {
+  const earliestStart = Math.max(0, chunk.text.length - limit);
   const tail = chunk.text.slice(earliestStart);
   const sentenceStart = tail.search(/(?<=[.!?]\s)\S/);
   const wordStart = tail.indexOf(" ") + 1;
@@ -31,31 +64,32 @@ function takeOverlap(chunk: BufferedText): BufferedText | null {
   if (offset <= 0) return null;
   const overlap = sliceLocatedText(chunk, earliestStart + offset, chunk.text.length);
   if (overlap.text.trim().length === 0) return null;
-  const pages = overlap.spans.map((span) => span.pageNumber);
   return {
     ...overlap,
-    pageStart: pages.length > 0 ? Math.min(...pages) : chunk.pageEnd,
-    pageEnd: pages.length > 0 ? Math.max(...pages) : chunk.pageEnd,
+    ...pageRangeOf(overlap, fallback),
+    startsBlock: false,
     isOverlap: true,
   };
 }
 
 /**
- * Turns parsed blocks into retrieval chunks of about 500 tokens with 15% overlap. Headings start
- * new sections (no overlap across them), tables are never split mid-row, and every table row
- * also becomes its own small unit pointing back to its table.
+ * Turns parsed blocks into retrieval chunks of at most MAX_CHUNK_CHARACTERS, with an overlap
+ * between consecutive text chunks. Headings start new sections (no overlap across them), a heading with
+ * no body of its own becomes a chunk of its own, tables are never split mid-row, and every table
+ * row also becomes its own unit pointing back to its table.
  */
 export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
   const chunks: DocumentChunk[] = [];
   const headingStack: HeadingEntry[] = [];
-  let buffer: BufferedText[] = [];
+  let buffer: BufferedPart[] = [];
+  let headingWithoutBody: ParsedBlock | null = null;
 
   const currentHeadingPath = () => headingStack.map((heading) => heading.text).join(" > ");
 
   const emitChunk = (
     kind: ChunkKind,
     located: LocatedText,
-    pages: { pageStart: number; pageEnd: number },
+    pages: PageRange,
     parentChunkIndex: number | null,
   ): number => {
     const chunkIndex = chunks.length;
@@ -64,60 +98,78 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
       kind,
       content: located.text,
       headingPath: currentHeadingPath(),
-      pageStart: pages.pageStart,
-      pageEnd: pages.pageEnd,
+      ...pageRangeOf(located, pages),
       spans: located.spans,
       parentChunkIndex,
     });
     return chunkIndex;
   };
 
-  const flushBuffer = (keepOverlap: boolean) => {
+  const bufferedLength = () =>
+    buffer.reduce((total, part) => total + part.text.length + PARAGRAPH_SEPARATOR.length, 0);
+
+  /** Emits the buffered text as a chunk, keeping at most `overlapLimit` characters for the next. */
+  const flushBuffer = (overlapLimit: number) => {
     if (buffer.every((part) => part.isOverlap)) {
       buffer = [];
       return;
     }
-    const joined: BufferedText = {
-      ...joinLocatedTexts(buffer, PARAGRAPH_SEPARATOR),
-      pageStart: Math.min(...buffer.map((part) => part.pageStart)),
-      pageEnd: Math.max(...buffer.map((part) => part.pageEnd)),
-    };
-    emitChunk("text", joined, joined, null);
-    const overlap = keepOverlap ? takeOverlap(joined) : null;
+    const joined = joinParts(buffer);
+    const pages = rangeOfParts(buffer);
+    emitChunk("text", joined, pages, null);
+    const overlap = overlapLimit > 0 ? takeOverlap(joined, pages, overlapLimit) : null;
     buffer = overlap ? [overlap] : [];
   };
 
-  const bufferedLength = () =>
-    buffer.reduce((total, part) => total + part.text.length + PARAGRAPH_SEPARATOR.length, 0);
+  const emitHeadingWithoutBody = () => {
+    if (!headingWithoutBody) return;
+    const pages = { pageStart: headingWithoutBody.pageStart, pageEnd: headingWithoutBody.pageEnd };
+    emitChunk("text", { text: headingWithoutBody.text, spans: headingWithoutBody.spans }, pages, null);
+    headingWithoutBody = null;
+  };
 
   const addHeading = (block: ParsedBlock) => {
-    flushBuffer(false);
+    flushBuffer(0);
+    emitHeadingWithoutBody();
     const level = block.headingLevel ?? 1;
     while ((headingStack.at(-1)?.level ?? 0) >= level) headingStack.pop();
     headingStack.push({ level, text: block.text });
+    headingWithoutBody = block;
   };
 
   const addTable = (block: ParsedBlock) => {
-    flushBuffer(false);
+    flushBuffer(0);
+    headingWithoutBody = null;
     const pages = { pageStart: block.pageStart, pageEnd: block.pageEnd };
-    for (const part of splitTableBlock(block, TARGET_CHUNK_CHARACTERS)) {
-      const tableChunkIndex = emitChunk("table", part.table, pages, null);
-      for (const row of part.rows) emitChunk("table_row", row, pages, tableChunkIndex);
+    for (const part of splitTableBlock(block, MAX_CHUNK_CHARACTERS)) {
+      const tableIndex = part.table ? emitChunk("table", part.table, pages, null) : null;
+      for (const row of part.rows) {
+        const pieces = row.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(row, MAX_CHUNK_CHARACTERS) : [row];
+        for (const piece of pieces) emitChunk("table_row", piece, pages, tableIndex);
+      }
     }
   };
 
   const addParagraph = (block: ParsedBlock) => {
+    headingWithoutBody = null;
     const located = { text: block.text, spans: block.spans };
     const pieces =
-      block.text.length > TARGET_CHUNK_CHARACTERS
-        ? splitIntoPieces(located, TARGET_CHUNK_CHARACTERS)
+      block.text.length > MAX_CHUNK_CHARACTERS
+        ? splitIntoPieces(located, MAX_CHUNK_CHARACTERS)
         : [located];
-    for (const piece of pieces) {
-      if (buffer.length > 0 && bufferedLength() + piece.text.length > TARGET_CHUNK_CHARACTERS) {
-        flushBuffer(true);
+    const pages = { pageStart: block.pageStart, pageEnd: block.pageEnd };
+    pieces.forEach((piece, index) => {
+      const roomForOverlap = MAX_CHUNK_CHARACTERS - piece.text.length - PARAGRAPH_SEPARATOR.length;
+      if (buffer.length > 0 && bufferedLength() + piece.text.length > MAX_CHUNK_CHARACTERS) {
+        flushBuffer(Math.min(OVERLAP_CHARACTERS, roomForOverlap));
       }
-      buffer.push({ ...piece, pageStart: block.pageStart, pageEnd: block.pageEnd });
-    }
+      buffer.push({
+        ...piece,
+        ...pageRangeOf(piece, pages),
+        startsBlock: index === 0,
+        isOverlap: false,
+      });
+    });
   };
 
   for (const block of document.blocks) {
@@ -126,6 +178,7 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
     else if (block.kind === "table") addTable(block);
     else addParagraph(block);
   }
-  flushBuffer(false);
+  flushBuffer(0);
+  emitHeadingWithoutBody();
   return chunks;
 }
