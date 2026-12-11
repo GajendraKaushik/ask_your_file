@@ -4,7 +4,9 @@ import { MAX_PDF_PAGES } from "@cwyd/shared";
 import { getDocument, OPS, VerbosityLevel } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api.js";
 import { IngestionError } from "../../ingestion-error.js";
+import { partitionHiddenText } from "./partition-hidden-text.js";
 import type { PdfPageText, PositionedTextItem } from "./pdf-text-types.js";
+import { readPageOperators } from "./read-page-operators.js";
 
 /** pdf.js needs Adobe's character maps to read CJK fonts that don't embed their own. */
 const PDFJS_CMAP_DIRECTORY = `${path.dirname(
@@ -101,11 +103,14 @@ export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageT
       const paintsImages = operators.fnArray.some((operator) =>
         IMAGE_PAINTING_OPERATORS.has(operator),
       );
+      const box = { width: viewport.width, height: viewport.height };
+      const partitioned = partitionHiddenText(items, readPageOperators(operators, box), box);
       pages.push({
         pageNumber,
         width: viewport.width,
         height: viewport.height,
-        items,
+        items: partitioned.visibleItems,
+        hiddenTexts: partitioned.hiddenTexts,
         paintsImages,
       });
       page.cleanup();

@@ -123,5 +123,6 @@ export function parseDocxHtml(html: string): ParsedDocument {
     pageCount: SINGLE_PAGE,
     blocks: fragment.childNodes.flatMap(blocksFromNode),
     scannedPageNumbers: [],
+    hiddenTextRuns: [],
   };
 }

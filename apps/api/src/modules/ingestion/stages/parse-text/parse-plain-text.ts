@@ -28,7 +28,12 @@ export function parsePlainText(bytes: Buffer, format: PlainTextFormat): ParsedDo
   const blocks = splitIntoParagraphs(decodeTextBytes(bytes)).flatMap((paragraph) =>
     format === "markdown" ? blocksFromMarkdownParagraph(paragraph) : [block(paragraph, null)],
   );
-  return { pageCount: SINGLE_PAGE, blocks, scannedPageNumbers: [] };
+  return {
+    pageCount: SINGLE_PAGE,
+    blocks,
+    scannedPageNumbers: [],
+    hiddenTextRuns: [],
+  };
 }
 
 function splitIntoParagraphs(text: string): string[] {

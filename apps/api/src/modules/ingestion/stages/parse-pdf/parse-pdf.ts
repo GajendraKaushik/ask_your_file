@@ -60,5 +60,13 @@ export async function parsePdf(pdfBytes: Uint8Array): Promise<ParsedDocument> {
     );
   }
 
-  return { pageCount: pages.length, blocks, scannedPageNumbers };
+  const hiddenTextRuns = pages.flatMap((page) =>
+    page.hiddenTexts.map((text) => ({ pageNumber: page.pageNumber, text })),
+  );
+  return {
+    pageCount: pages.length,
+    blocks,
+    scannedPageNumbers,
+    hiddenTextRuns,
+  };
 }

@@ -13,6 +13,8 @@ export interface PdfPageText {
   width: number;
   height: number;
   items: PositionedTextItem[];
+  /** Text hidden from the reader. Never indexed; kept only so the trust scan can classify it. */
+  hiddenTexts: string[];
   /** True when the page draws a picture: with little text, that is what a scanned page looks like. */
   paintsImages: boolean;
 }

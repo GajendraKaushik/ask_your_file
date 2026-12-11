@@ -22,7 +22,12 @@ function heading(text: string, headingLevel: number): ParsedBlock {
 }
 
 function documentOf(blocks: ParsedBlock[]): ParsedDocument {
-  return { pageCount: 1, blocks, scannedPageNumbers: [] };
+  return {
+    pageCount: 1,
+    blocks,
+    scannedPageNumbers: [],
+    hiddenTextRuns: [],
+  };
 }
 
 /** Numbered sentences, so the text repeated between chunks can be checked exactly. */

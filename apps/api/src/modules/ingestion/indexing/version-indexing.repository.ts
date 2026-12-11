@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { TrustReport } from "@cwyd/shared";
 import { ClaimLostError } from "../claim-lost-error.js";
 import { throwIfDatabaseFailed } from "../throw-if-database-failed.js";
 import type { ChunkRow } from "./build-chunk-rows.js";
@@ -62,6 +63,21 @@ export async function discardVersionChunks(db: SupabaseClient, claim: VersionCla
     p_attempt: claim.attempt,
   });
   throwIfDatabaseFailedOrClaimLost(error, "discard version chunks");
+}
+
+/** Stores the trust report on the version being indexed; the claim is checked in the database. */
+export async function saveVersionTrustReport(
+  db: SupabaseClient,
+  claim: VersionClaim,
+  report: TrustReport,
+): Promise<void> {
+  const { error } = await db.rpc("save_version_trust_report", {
+    p_version_id: claim.versionId,
+    p_user_id: claim.userId,
+    p_attempt: claim.attempt,
+    p_report: report,
+  });
+  throwIfDatabaseFailedOrClaimLost(error, "save version trust report");
 }
 
 /** Makes the version the active one in a single transaction; see the indexing migration. */

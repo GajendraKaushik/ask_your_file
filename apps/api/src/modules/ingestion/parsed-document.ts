@@ -23,10 +23,17 @@ export interface ParsedBlock {
   spans: SourceSpan[];
 }
 
+export interface HiddenTextRun {
+  pageNumber: number;
+  text: string;
+}
+
 /** The common output of every parser (PDF, DOCX, text), consumed by the chunker. */
 export interface ParsedDocument {
   pageCount: number;
   blocks: ParsedBlock[];
   /** Pages that had (almost) no selectable text, e.g. scanned images. */
   scannedPageNumbers: number[];
+  /** Text hidden from the reader. Never chunked or indexed; the trust scan classifies it. */
+  hiddenTextRuns: HiddenTextRun[];
 }
