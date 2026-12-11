@@ -5,7 +5,7 @@ import { createEmbeddingModel } from "../core/models/embedding-model.js";
 import { createUserScopedDbClientFactory } from "../core/supabase/create-user-scoped-db-client-factory.js";
 import { createEvidenceRetriever } from "../modules/retrieval/create-evidence-retriever.js";
 import { WEAK_EVIDENCE_SCORE } from "../modules/retrieval/retrieval-settings.js";
-import { buildEvalReport, type ReportRow } from "./build-eval-report.js";
+import { buildEvalReport, formatPercent, type ReportRow } from "./build-eval-report.js";
 import { createEvalAccount, deleteEvalAccount, type EvalAccount } from "./eval-account.js";
 import { readEvalEnvironment, type EvalEnvironment } from "./eval-environment.js";
 import { scoreQuoteChecks, type QuoteCheckTotals } from "./score-quote-check.js";
@@ -89,12 +89,10 @@ async function listDocumentFiles(directory: string): Promise<string[]> {
 }
 
 function describeSummary(summary: RetrievalSummary, quote: QuoteCheckTotals): string {
-  const percent = (value: number | null) =>
-    value === null ? "n/a" : `${Math.round(value * 100)}%`;
   return [
-    `abstention ${percent(summary.abstentionAccuracy)}`,
-    `answerable recall ${percent(summary.answerableRecall)}`,
-    `citation precision ${percent(summary.citationPrecision)}`,
+    `abstention ${formatPercent(summary.abstentionAccuracy)}`,
+    `answerable recall ${formatPercent(summary.answerableRecall)}`,
+    `citation precision ${formatPercent(summary.citationPrecision)}`,
     `quotes ${quote.exactAccepted}/${quote.tested} exact accepted, ${quote.alteredRejected}/${quote.tested} altered rejected`,
   ].join(", ");
 }
@@ -106,6 +104,7 @@ async function main(): Promise<void> {
   };
   const fileNames = await listDocumentFiles(config.documentsDir);
   const account = await createEvalAccount(config);
+  let runError: unknown = null;
   try {
     const documentIds = await uploadEvalDocuments(config, account.accessToken, fileNames);
     const output = await askQuestions(config, account, questions, documentIds);
@@ -128,8 +127,26 @@ async function main(): Promise<void> {
     process.stdout.write(
       `${describeSummary(summary, quote)}\nreport written: ${config.reportPath}\n`,
     );
-  } finally {
+  } catch (error) {
+    runError = error;
+  }
+  await removeEvalAccount(config, account, runError);
+  if (runError) throw runError;
+}
+
+/** Cleanup runs on every path. If it also fails, the original error still wins, so the cause is not hidden. */
+async function removeEvalAccount(
+  config: EvalEnvironment,
+  account: EvalAccount,
+  runError: unknown,
+): Promise<void> {
+  try {
     await deleteEvalAccount(config, account);
+  } catch (cleanupError) {
+    if (!runError) throw cleanupError;
+    process.stderr.write(
+      `cleanup failed; evaluation user ${account.userId} may remain: ${String(cleanupError)}\n`,
+    );
   }
 }
 

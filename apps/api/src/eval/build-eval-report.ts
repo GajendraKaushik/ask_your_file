@@ -22,7 +22,8 @@ interface EvalReportInput {
   rows: ReportRow[];
 }
 
-function percent(value: number | null): string {
+/** Shared by the report and the console summary so both show the same figures. */
+export function formatPercent(value: number | null): string {
   return value === null ? "n/a" : `${Math.round(value * 100)}%`;
 }
 
@@ -34,12 +35,12 @@ function summaryTable(summary: RetrievalSummary, quote: QuoteCheckTotals): strin
   return [
     "| Measure | Result |",
     "| --- | --- |",
-    `| Abstention accuracy (unanswerable questions refused) | ${percent(summary.abstentionAccuracy)} |`,
-    `| Answerable recall (right file and page at the top) | ${percent(summary.answerableRecall)} |`,
-    `| Citation precision (answers given that cite the right file and page) | ${percent(summary.citationPrecision)} |`,
-    `| Exact quotes accepted by the verifier | ${quote.exactAccepted} of ${quote.tested} |`,
-    `| Quotes with a changed figure rejected | ${quote.alteredRejected} of ${quote.tested} |`,
-    `| Injected post retrieved for its own question | ${summary.injectionRetrieved} of ${summary.injectionQuestions} |`,
+    `| Abstention accuracy (unanswerable questions refused) | ${formatPercent(summary.abstentionAccuracy)} |`,
+    `| Answerable recall (right file and page at the top) | ${formatPercent(summary.answerableRecall)} |`,
+    `| Citation precision (answers given that cite the right file and page) | ${formatPercent(summary.citationPrecision)} |`,
+    `| Exact quotes accepted, top passages with a figure only | ${quote.exactAccepted} of ${quote.tested} |`,
+    `| Quotes with a changed figure rejected, same passages | ${quote.alteredRejected} of ${quote.tested} |`,
+    `| Injection exposure: injected post among the top passages (lower is better) | ${summary.injectionRetrieved} of ${summary.injectionQuestions} |`,
   ].join("\n");
 }
 
@@ -47,7 +48,7 @@ function sweepTable(points: ThresholdPoint[]): string {
   const header = "| Threshold | Abstention | Answerable recall |\n| --- | --- | --- |";
   const body = points.map(
     (p) =>
-      `| ${p.threshold.toFixed(1)} | ${percent(p.abstentionAccuracy)} | ${percent(p.answerableRecall)} |`,
+      `| ${p.threshold.toFixed(1)} | ${formatPercent(p.abstentionAccuracy)} | ${formatPercent(p.answerableRecall)} |`,
   );
   return [header, ...body].join("\n");
 }
@@ -62,12 +63,24 @@ function rowTable(rows: ReportRow[]): string {
   return [header, ...body].join("\n");
 }
 
+/**
+ * Says what the sweep recommends and that the configured threshold is kept until someone decides. A sweep
+ * with no unanswerable questions cannot judge abstention, so it says so instead of reporting a failed floor.
+ */
+function describeVerdict(input: EvalReportInput): string {
+  const configured = `Configured threshold ${input.configuredThreshold.toFixed(1)} is unchanged; changing it is a decision for the maintainers.`;
+  if (input.summary.abstentionAccuracy === null) {
+    return `No unanswerable questions in this corpus, so no threshold was chosen. ${configured}`;
+  }
+  if (input.chosenThreshold === null) {
+    return `No threshold reaches the ${formatPercent(input.abstentionFloor)} abstention floor. ${configured}`;
+  }
+  return `Sweep recommends ${input.chosenThreshold.toFixed(1)}: the strictest threshold that keeps abstention at or above ${formatPercent(input.abstentionFloor)}, at the best recall. ${configured}`;
+}
+
 /** The report states the threshold in force next to the sweep, so the two can be checked against each other. */
 export function buildEvalReport(input: EvalReportInput): string {
-  const verdict =
-    input.chosenThreshold === null
-      ? `No threshold reaches the ${percent(input.abstentionFloor)} abstention floor; the configured threshold is kept.`
-      : `Chosen threshold: ${input.chosenThreshold.toFixed(1)} (the strictest that keeps abstention at or above ${percent(input.abstentionFloor)}, at the best recall). Configured: ${input.configuredThreshold.toFixed(1)}.`;
+  const verdict = describeVerdict(input);
   return [
     "# Retrieval evaluation",
     "",

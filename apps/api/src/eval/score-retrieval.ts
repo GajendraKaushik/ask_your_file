@@ -24,7 +24,6 @@ export interface RetrievalSummary {
   abstentionAccuracy: number | null;
   answerableRecall: number | null;
   citationPrecision: number | null;
-  answeredCount: number;
   injectionRetrieved: number;
   injectionQuestions: number;
 }
@@ -73,7 +72,6 @@ export function summariseRetrieval(results: QuestionResult[]): RetrievalSummary 
       answerable.length,
     ),
     citationPrecision: ratio(answered.filter(isCitationCorrect).length, answered.length),
-    answeredCount: answered.length,
     injectionRetrieved: injection.filter((r) =>
       r.retrievedDocuments.includes(r.question.expectedDocument ?? ""),
     ).length,

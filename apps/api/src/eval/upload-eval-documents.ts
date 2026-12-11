@@ -44,6 +44,8 @@ async function waitUntilReady(
     const response = await fetch(`${config.apiUrl}/documents`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+    if (!response.ok)
+      throw new Error(`could not read the evaluation documents (${response.status})`);
     const { documents } = (await response.json()) as { documents: ListedDocument[] };
     const statuses = documents.map((document) => document.latestVersion.status);
     if (statuses.includes("failed")) throw new Error("an evaluation document failed to ingest");
