@@ -121,6 +121,24 @@ describe("parsePdf", () => {
     expect(allText).not.toMatch(/Page \d of 3/);
   });
 
+  it("keeps a wrapped heading whole and ignores large numbers when ranking headings", async () => {
+    const runs = [
+      { text: "98%", x: 72, top: 80, size: 40 },
+      { text: "Terms and Conditions for the Premium", x: 72, top: 140, size: 20 },
+      { text: "Subscription Service", x: 72, top: 162, size: 20 },
+      { text: "These terms apply to every premium subscriber from the start date.", x: 72, top: 200 },
+      { text: "Billing", x: 72, top: 240, size: 15 },
+      { text: "Subscribers are billed monthly in advance on the same calendar day.", x: 72, top: 270 },
+    ];
+    const headings = (await parsePdf(await createTestPdf([{ runs }]))).blocks
+      .filter((block) => block.kind === "heading")
+      .map((block) => [block.headingLevel, block.text]);
+    expect(headings).toEqual([
+      [1, "Terms and Conditions for the Premium Subscription Service"],
+      [2, "Billing"],
+    ]);
+  });
+
   it("keeps numbered headings at the top of each page", async () => {
     const page = (step: number) => ({
       runs: [

@@ -11,6 +11,7 @@ function isHeadingShaped(line: TextLine, bodyFontSize: number): boolean {
     line.segments.length === 1 &&
     line.fontSize >= bodyFontSize * MIN_HEADING_SIZE_RATIO &&
     line.text.length <= MAX_HEADING_CHARACTERS &&
+    /\p{L}/u.test(line.text) &&
     !/[.,;:]$/.test(line.text)
   );
 }

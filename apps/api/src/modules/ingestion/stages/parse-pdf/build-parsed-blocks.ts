@@ -5,6 +5,8 @@ import { renderTableAsMarkdown } from "./render-table-as-markdown.js";
 
 /** A vertical gap larger than this many font sizes starts a new paragraph. */
 const PARAGRAPH_BREAK_GAP = 0.8;
+/** Lines whose font sizes differ by more than this many points belong to different blocks. */
+const MIN_FONT_SIZE_CHANGE_POINTS = 1;
 const MARKDOWN_SEPARATOR_LINES = 1;
 
 type HeadingLevelLookup = (line: TextLine) => number | null;
@@ -38,8 +40,8 @@ function createSingleLineBlock(
   };
 }
 
-/** Joins a line onto a paragraph, re-joining words hyphenated across the line break. */
-function appendLineToParagraph(paragraph: ParsedBlock, line: TextLine, page: PdfPageLines): void {
+/** Joins a line onto a paragraph or heading, re-joining words hyphenated across the break. */
+function appendLineToBlock(paragraph: ParsedBlock, line: TextLine, page: PdfPageLines): void {
   const isHyphenatedWord = /[a-z]-$/i.test(paragraph.text) && /^[a-z]/.test(line.text);
   if (isHyphenatedWord) {
     paragraph.text = paragraph.text.slice(0, -1);
@@ -89,7 +91,7 @@ function startsNewParagraph(previous: TextLine, next: TextLine): boolean {
   const movedToNextColumn = next.top < previous.top;
   if (movedToNextColumn) return true;
   const gap = next.top - previous.bottom;
-  const hasFontChange = Math.abs(next.fontSize - previous.fontSize) > 1;
+  const hasFontChange = Math.abs(next.fontSize - previous.fontSize) > MIN_FONT_SIZE_CHANGE_POINTS;
   return hasFontChange || gap > PARAGRAPH_BREAK_GAP * Math.max(previous.fontSize, next.fontSize);
 }
 
@@ -109,6 +111,7 @@ function buildPageBlocks(
   );
   const blocks: ParsedBlock[] = [];
   let paragraph: ParsedBlock | null = null;
+  let heading: ParsedBlock | null = null;
   let previousLine: TextLine | null = null;
   let carriedParagraph = paragraphFromPreviousPage;
 
@@ -119,6 +122,7 @@ function buildPageBlocks(
     if (table) {
       blocks.push(createTableBlock(table, page));
       paragraph = null;
+      heading = null;
       previousLine = null;
       carriedParagraph = null;
       index += table.lineCount - 1;
@@ -130,17 +134,27 @@ function buildPageBlocks(
       headingLevel === null &&
       continuesOnNextPage(carriedParagraph, line);
     if (carriedParagraph && continuesCarried) {
-      appendLineToParagraph(carriedParagraph, line, page);
+      appendLineToBlock(carriedParagraph, line, page);
       paragraph = carriedParagraph;
     } else if (headingLevel !== null) {
-      blocks.push(createSingleLineBlock(line, page, headingLevel));
+      const wrapsPreviousHeading =
+        heading?.headingLevel === headingLevel &&
+        previousLine !== null &&
+        !startsNewParagraph(previousLine, line);
+      if (heading && wrapsPreviousHeading) {
+        appendLineToBlock(heading, line, page);
+      } else {
+        heading = createSingleLineBlock(line, page, headingLevel);
+        blocks.push(heading);
+      }
       paragraph = null;
     } else if (paragraph && previousLine && !startsNewParagraph(previousLine, line)) {
-      appendLineToParagraph(paragraph, line, page);
+      appendLineToBlock(paragraph, line, page);
     } else {
       paragraph = createSingleLineBlock(line, page, null);
       blocks.push(paragraph);
     }
+    if (headingLevel === null) heading = null;
     carriedParagraph = null;
     previousLine = line;
   }
