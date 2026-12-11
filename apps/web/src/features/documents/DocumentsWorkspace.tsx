@@ -138,7 +138,7 @@ export function DocumentsWorkspace() {
       {pendingDelete && (
         <ConfirmDialog
           heading="Delete this document?"
-          description={`“${pendingDelete.title}” and all its versions will be removed. Answers that cited it will be marked as deleted sources.`}
+          description={`“${pendingDelete.title}” and all its versions will be removed. Answers that cited it will be replaced with a note that its source was deleted.`}
           confirmLabel="Delete document"
           isBusy={isDeleting}
           onConfirm={() => void confirmDelete()}
