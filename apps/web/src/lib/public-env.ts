@@ -3,6 +3,7 @@ import { z } from "zod";
 const publicEnvSchema = z.object({
   supabaseUrl: z.url(),
   supabasePublishableKey: z.string().min(1),
+  apiUrl: z.url(),
   turnstileSiteKey: z.string().min(1).optional(),
 });
 
@@ -13,5 +14,6 @@ const publicEnvSchema = z.object({
 export const publicEnv = publicEnvSchema.parse({
   supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   supabasePublishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+  apiUrl: process.env.NEXT_PUBLIC_API_URL,
   turnstileSiteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || undefined,
 });

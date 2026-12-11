@@ -5,7 +5,7 @@ import { z } from "zod";
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
-import { getDocument, listDocuments, uploadDocument } from "./documents.service.js";
+import { deleteDocument, getDocument, listDocuments, uploadDocument } from "./documents.service.js";
 
 /** Generous on purpose: long names are shortened by toDocumentTitle, not rejected. */
 const MAX_RAW_TITLE_LENGTH = 1024;
@@ -67,6 +67,13 @@ export function createDocumentsRouter(createUserDbClient: UserScopedDbClientFact
     const documentId = parseDocumentId(request.params.documentId);
     const db = createUserDbClient(getAuthContext(request).accessToken);
     response.json(await getDocument(db, documentId));
+  });
+
+  router.delete("/documents/:documentId", async (request, response) => {
+    const documentId = parseDocumentId(request.params.documentId);
+    const db = createUserDbClient(getAuthContext(request).accessToken);
+    await deleteDocument(db, documentId);
+    response.status(204).end();
   });
 
   return router;

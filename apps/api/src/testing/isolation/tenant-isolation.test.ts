@@ -308,4 +308,17 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       .eq("chat_id", chatId);
     expect(intruderMessages).toEqual([]);
   });
+
+  it("answers 404 when user B deletes user A's document, and A's document is untouched", async () => {
+    const intruderResponse = await request(buildRealApp())
+      .delete(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    expect(intruderResponse.status).toBe(404);
+    expect(intruderResponse.body.code).toBe("DOCUMENT_NOT_FOUND");
+
+    const ownResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    expect(ownResponse.status).toBe(200);
+  });
 });

@@ -4,11 +4,14 @@ import { AppError } from "../../core/errors/app-error.js";
 import { computeSha256 } from "./compute-sha256.js";
 import {
   cancelDocumentUpload,
+  deleteDocumentRow,
   findDocumentRow,
   listDocumentRows,
+  listVersionStoragePaths,
   markDocumentUploadComplete,
   registerDocumentUpload,
   removeDocumentFile,
+  removeDocumentFiles,
   storeDocumentFile,
 } from "./documents.repository.js";
 import { toDocumentSummary } from "./to-document-summary.js";
@@ -91,4 +94,15 @@ export async function getDocument(
   const summary = row ? toDocumentSummary(row) : null;
   if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");
   return summary;
+}
+
+/**
+ * Files are removed before the row, so a failure never leaves a stored file that no listed document
+ * points to. If the row delete then fails, the document stays listed without its file; deleting it
+ * again repeats this sequence.
+ */
+export async function deleteDocument(db: SupabaseClient, documentId: string): Promise<void> {
+  await getDocument(db, documentId);
+  await removeDocumentFiles(db, await listVersionStoragePaths(db, documentId));
+  await deleteDocumentRow(db, documentId);
 }
