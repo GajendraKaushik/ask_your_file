@@ -12,6 +12,7 @@ import { findNewPasswordProblem, MIN_PASSWORD_LENGTH } from "./password-policy";
 import { ResendConfirmationButton } from "./ResendConfirmationButton";
 import { useAuthSubmission } from "./use-auth-submission";
 import { useHumanCheck } from "./use-human-check";
+import { useSignUpsPaused } from "./use-signups-paused";
 
 export function SignUpForm() {
   const [email, setEmail] = useState("");
@@ -21,11 +22,12 @@ export function SignUpForm() {
   const humanCheck = useHumanCheck();
   const { isSubmitting, errorMessage, submit } = useAuthSubmission();
   const passwordProblem = findNewPasswordProblem(password);
+  const signUpsPaused = useSignUpsPaused();
 
   async function createAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setHasTriedSubmitting(true);
-    if (passwordProblem) return;
+    if (passwordProblem || signUpsPaused) return;
     const isCreated = await submit(() =>
       getBrowserSupabaseClient().auth.signUp({
         email,
@@ -55,6 +57,11 @@ export function SignUpForm() {
 
   return (
     <form onSubmit={createAccount} className="flex flex-col gap-4" noValidate>
+      {signUpsPaused && (
+        <Alert tone="error">
+          New sign-ups are paused while the free service is busy. Please try again tomorrow.
+        </Alert>
+      )}
       {errorMessage && <Alert tone="error">{errorMessage}</Alert>}
       <EmailField value={email} onChange={setEmail} />
       <TextField
@@ -72,7 +79,7 @@ export function SignUpForm() {
       <Button
         type="submit"
         isLoading={isSubmitting}
-        disabled={!email || !password || !humanCheck.isSatisfied}
+        disabled={!email || !password || !humanCheck.isSatisfied || signUpsPaused === true}
       >
         Create account
       </Button>
