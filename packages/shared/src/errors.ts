@@ -7,6 +7,7 @@ export const ERROR_CODES = [
   "PAYLOAD_TOO_LARGE",
   "ROUTE_NOT_FOUND",
   "DOCUMENT_NOT_FOUND",
+  "DOCUMENT_NOT_REPLACEABLE",
   "CHAT_NOT_FOUND",
   "FILE_REQUIRED",
   "EMPTY_FILE",
@@ -44,6 +45,8 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   PAYLOAD_TOO_LARGE: "That request was too large. Shorten it and try again.",
   ROUTE_NOT_FOUND: "That page or action does not exist.",
   DOCUMENT_NOT_FOUND: "We couldn't find that document. It may have been deleted.",
+  DOCUMENT_NOT_REPLACEABLE:
+    "That document can't be replaced. It may already have been replaced, or it isn't older.",
   CHAT_NOT_FOUND: "We couldn't find that conversation. It may have been deleted.",
   FILE_REQUIRED: "Choose a file to upload.",
   EMPTY_FILE: "This file is empty. Choose a file that has content.",

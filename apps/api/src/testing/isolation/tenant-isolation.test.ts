@@ -603,6 +603,35 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(newerSummary.likelyPreviousDocument).toBeNull();
   });
 
+  it("refuses to replace with a newer document, or from a document that is no longer searchable", async () => {
+    const owner = await disposableTenant("version-replace-guard");
+    const auth = `Bearer ${owner.accessToken}`;
+    const app = buildRealApp();
+    const older = await seedDocument(owner.userId, "Refund Policy v1.txt", "2026-01-01T00:00:00Z");
+    await seedVersion(owner.userId, older, 1, REFUND_V1, true);
+    const newer = await seedDocument(owner.userId, "Refund Policy v2.txt", "2026-02-01T00:00:00Z");
+    await seedVersion(owner.userId, newer, 1, REFUND_V2, true);
+
+    const newerReplacesOlder = await request(app)
+      .post(`/documents/${older}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: newer });
+    expect(newerReplacesOlder.status).toBe(409);
+    expect(newerReplacesOlder.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+
+    await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older })
+      .expect(204);
+    const replacedAgain = await request(app)
+      .post(`/documents/${newer}/replace-previous`)
+      .set("Authorization", auth)
+      .send({ previousDocumentId: older });
+    expect(replacedAgain.status).toBe(409);
+    expect(replacedAgain.body.code).toBe("DOCUMENT_NOT_REPLACEABLE");
+  });
+
   it("answers 404 when user B reads changes or decides on user A's document", async () => {
     const app = buildRealApp();
     const intruder = `Bearer ${fixture.tenantB.accessToken}`;
