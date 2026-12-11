@@ -3,7 +3,7 @@ import type { VersionSection } from "./build-version-sections.js";
 import { summariseVersionChanges } from "./summarise-version-changes.js";
 
 function section(headingPath: string, text: string, embedding: number[]): VersionSection {
-  return { headingPath, text, embedding };
+  return { headingPath, occurrence: 0, text, embedding };
 }
 
 describe("summariseVersionChanges", () => {
@@ -51,5 +51,12 @@ describe("summariseVersionChanges", () => {
       removedSections: ["Refunds"],
       changedSections: [],
     });
+  });
+  it("reports a removed repeated heading as removed, not as a change to the first copy", () => {
+    const first = { ...section("Fees", "Late fee.", [1, 0]), occurrence: 0 };
+    const second = { ...section("Fees", "Setup fee.", [0, 1]), occurrence: 1 };
+    const summary = summariseVersionChanges([first, second], [first]);
+    expect(summary.removedSections).toEqual(["Fees"]);
+    expect(summary.changedSections).toEqual([]);
   });
 });

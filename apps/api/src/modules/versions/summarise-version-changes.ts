@@ -10,50 +10,54 @@ interface SectionChanges {
 }
 
 /**
- * Matches sections by heading path first. Headings that vanished and appeared are then paired by embedding
- * similarity, so a renamed section counts as changed rather than as one removed and one added.
+ * Matches sections by heading path and occurrence first. Sections that vanished and appeared are then paired by
+ * embedding similarity, so a renamed section counts as changed rather than as one removed and one added.
  */
 export function summariseVersionChanges(
   previous: VersionSection[],
   current: VersionSection[],
 ): SectionChanges {
-  const previousByPath = new Map(previous.map((section) => [section.headingPath, section]));
-  const currentByPath = new Map(current.map((section) => [section.headingPath, section]));
+  const previousByKey = new Map(previous.map((section) => [sectionKey(section), section]));
+  const currentByKey = new Map(current.map((section) => [sectionKey(section), section]));
   const changedSections = current
     .filter((section) => {
-      const before = previousByPath.get(section.headingPath);
+      const before = previousByKey.get(sectionKey(section));
       return before !== undefined && normaliseText(before.text) !== normaliseText(section.text);
     })
     .map((section) => section.headingPath);
-  const onlyPrevious = previous.filter((section) => !currentByPath.has(section.headingPath));
-  const onlyCurrent = current.filter((section) => !previousByPath.has(section.headingPath));
+  const onlyPrevious = previous.filter((section) => !currentByKey.has(sectionKey(section)));
+  const onlyCurrent = current.filter((section) => !previousByKey.has(sectionKey(section)));
   const renamed = pairRenamedSections(onlyPrevious, onlyCurrent);
   return {
     addedSections: onlyCurrent
-      .filter((section) => !renamed.currentPaths.has(section.headingPath))
+      .filter((section) => !renamed.currentKeys.has(sectionKey(section)))
       .map((section) => section.headingPath),
     removedSections: onlyPrevious
-      .filter((section) => !renamed.previousPaths.has(section.headingPath))
+      .filter((section) => !renamed.previousKeys.has(sectionKey(section)))
       .map((section) => section.headingPath),
     changedSections: [...changedSections, ...renamed.pairs.map((pair) => pair.headingPath)],
   };
 }
 
+function sectionKey(section: VersionSection): string {
+  return `${section.headingPath}\u0000${section.occurrence}`;
+}
+
 function pairRenamedSections(
   removed: VersionSection[],
   added: VersionSection[],
-): { pairs: VersionSection[]; previousPaths: Set<string>; currentPaths: Set<string> } {
+): { pairs: VersionSection[]; previousKeys: Set<string>; currentKeys: Set<string> } {
   const pairs: VersionSection[] = [];
-  const previousPaths = new Set<string>();
-  const currentPaths = new Set<string>();
+  const previousKeys = new Set<string>();
+  const currentKeys = new Set<string>();
   for (const next of added) {
-    const match = bestMatch(next, removed, previousPaths);
+    const match = bestMatch(next, removed, previousKeys);
     if (!match) continue;
-    previousPaths.add(match.headingPath);
-    currentPaths.add(next.headingPath);
+    previousKeys.add(sectionKey(match));
+    currentKeys.add(sectionKey(next));
     pairs.push(next);
   }
-  return { pairs, previousPaths, currentPaths };
+  return { pairs, previousKeys, currentKeys };
 }
 
 function bestMatch(
@@ -63,7 +67,7 @@ function bestMatch(
 ): VersionSection | null {
   let best: { section: VersionSection; similarity: number } | null = null;
   for (const candidate of candidates) {
-    if (alreadyPaired.has(candidate.headingPath)) continue;
+    if (alreadyPaired.has(sectionKey(candidate))) continue;
     const similarity = cosineSimilarity(target.embedding, candidate.embedding);
     if (similarity >= RENAMED_SECTION_SIMILARITY && (!best || similarity > best.similarity)) {
       best = { section: candidate, similarity };

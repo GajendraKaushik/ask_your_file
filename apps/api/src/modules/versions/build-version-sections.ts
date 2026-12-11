@@ -5,24 +5,45 @@ export interface ChunkRow {
   embedding: string;
 }
 
-/** A heading path's text and its average embedding: what section alignment compares. */
+/**
+ * A run of chunks under one heading path, and its average embedding: what section alignment compares.
+ * A heading path can appear more than once in a version, so the occurrence numbers those runs in order.
+ */
 export interface VersionSection {
   headingPath: string;
+  occurrence: number;
   text: string;
   embedding: number[];
 }
 
-/** Chunks sharing a heading path form one section; the database returns each embedding as "[n,n,...]". */
+/** Consecutive chunks sharing a heading path form one section; the database returns each embedding as "[n,n,...]". */
 export function buildVersionSections(chunks: ChunkRow[]): VersionSection[] {
-  const groups = new Map<string, ChunkRow[]>();
+  const occurrences = new Map<string, number>();
+  return groupConsecutiveByHeading(chunks).map((run) => {
+    const occurrence = occurrences.get(run.headingPath) ?? 0;
+    occurrences.set(run.headingPath, occurrence + 1);
+    return {
+      headingPath: run.headingPath,
+      occurrence,
+      text: run.members.map((member) => member.content).join("\n"),
+      embedding: averageVectors(run.members.map((member) => parseEmbedding(member.embedding))),
+    };
+  });
+}
+
+function groupConsecutiveByHeading(
+  chunks: ChunkRow[],
+): { headingPath: string; members: ChunkRow[] }[] {
+  const runs: { headingPath: string; members: ChunkRow[] }[] = [];
   for (const chunk of chunks) {
-    groups.set(chunk.heading_path, [...(groups.get(chunk.heading_path) ?? []), chunk]);
+    const lastRun = runs.at(-1);
+    if (lastRun?.headingPath === chunk.heading_path) {
+      lastRun.members.push(chunk);
+    } else {
+      runs.push({ headingPath: chunk.heading_path, members: [chunk] });
+    }
   }
-  return [...groups].map(([headingPath, members]) => ({
-    headingPath,
-    text: members.map((member) => member.content).join("\n"),
-    embedding: averageVectors(members.map((member) => parseEmbedding(member.embedding))),
-  }));
+  return runs;
 }
 
 function parseEmbedding(stored: string): number[] {
