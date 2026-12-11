@@ -21,7 +21,9 @@ describe("validateUploadedFile", () => {
   });
 
   it("rejects an executable renamed to .pdf", async () => {
-    await expect(validateUploadedFile(WINDOWS_EXECUTABLE_BYTES, "report.pdf")).rejects.toMatchObject({
+    await expect(
+      validateUploadedFile(WINDOWS_EXECUTABLE_BYTES, "report.pdf"),
+    ).rejects.toMatchObject({
       code: "UNSUPPORTED_FILE_TYPE",
     });
   });
@@ -61,9 +63,11 @@ describe("validateUploadedFile", () => {
   });
 
   it("rejects an executable renamed to .txt", async () => {
-    await expect(validateUploadedFile(WINDOWS_EXECUTABLE_BYTES, "notes.txt")).rejects.toMatchObject({
-      code: "UNSUPPORTED_FILE_TYPE",
-    });
+    await expect(validateUploadedFile(WINDOWS_EXECUTABLE_BYTES, "notes.txt")).rejects.toMatchObject(
+      {
+        code: "UNSUPPORTED_FILE_TYPE",
+      },
+    );
   });
 
   it("rejects binary bytes named .txt", async () => {

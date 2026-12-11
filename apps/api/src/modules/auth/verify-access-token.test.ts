@@ -7,7 +7,7 @@ const ISSUER = `${SUPABASE_URL}/auth/v1`;
 const USER_ID = "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f";
 const KEY_ID = "test-key";
 
-let privateKey: CryptoKey;
+let privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"];
 let publicJwk: JWK;
 
 beforeAll(async () => {
@@ -28,7 +28,9 @@ function signToken(
   return token.sign(privateKey);
 }
 
-function createVerifier(fetchUserIdFromAuthServer = vi.fn(async () => null)) {
+function createVerifier(
+  fetchUserIdFromAuthServer = vi.fn(async (): Promise<string | null> => null),
+) {
   return createAccessTokenVerifier({
     supabaseUrl: SUPABASE_URL,
     fetchUserIdFromAuthServer,
@@ -64,7 +66,7 @@ describe("createAccessTokenVerifier", () => {
   });
 
   it("asks the auth server when the signing key is unknown", async () => {
-    const lookup = vi.fn(async () => USER_ID);
+    const lookup = vi.fn(async (): Promise<string | null> => USER_ID);
     const token = await signToken({ sub: USER_ID }, "rotated-key");
     expect(await createVerifier(lookup)(token)).toEqual({ userId: USER_ID });
     expect(lookup).toHaveBeenCalledWith(token);
@@ -76,7 +78,7 @@ describe("createAccessTokenVerifier", () => {
   });
 
   it("asks the auth server about tokens signed with a shared secret", async () => {
-    const lookup = vi.fn(async () => USER_ID);
+    const lookup = vi.fn(async (): Promise<string | null> => USER_ID);
     const sharedSecret = new TextEncoder().encode("legacy-shared-jwt-secret-for-tests");
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: "HS256" })

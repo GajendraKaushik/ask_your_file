@@ -12,7 +12,12 @@ const MARKDOWN_SEPARATOR_LINES = 1;
 
 type HeadingLevelLookup = (line: TextLine) => number | null;
 
-function toSourceSpan(line: TextLine, page: PdfPageLines, charStart: number, charEnd: number): SourceSpan {
+function toSourceSpan(
+  line: TextLine,
+  page: PdfPageLines,
+  charStart: number,
+  charEnd: number,
+): SourceSpan {
   const clamp = (value: number) => Math.min(1, Math.max(0, value));
   return {
     pageNumber: page.pageNumber,
@@ -65,7 +70,10 @@ function continuesOnNextPage(paragraph: ParsedBlock, line: TextLine): boolean {
 function createTableBlock(region: TableRegion, page: PdfPageLines): ParsedBlock {
   const text = renderTableAsMarkdown(region.rows);
   const lineRanges = computeLineRanges(text);
-  const rowLines = page.lines.slice(region.firstLineIndex, region.firstLineIndex + region.lineCount);
+  const rowLines = page.lines.slice(
+    region.firstLineIndex,
+    region.firstLineIndex + region.lineCount,
+  );
   const spans = rowLines.map((line, rowIndex) => {
     const markdownLineIndex = rowIndex === 0 ? 0 : rowIndex + MARKDOWN_SEPARATOR_LINES;
     const range = lineRanges[markdownLineIndex] ?? { start: 0, end: text.length };
@@ -125,7 +133,9 @@ function buildPageBlocks(
     }
     const headingLevel = headingLevelOf(line);
     const continuesCarried =
-      carriedParagraph !== null && headingLevel === null && continuesOnNextPage(carriedParagraph, line);
+      carriedParagraph !== null &&
+      headingLevel === null &&
+      continuesOnNextPage(carriedParagraph, line);
     if (carriedParagraph && continuesCarried) {
       appendLineToBlock(carriedParagraph, line, page);
       paragraph = carriedParagraph;

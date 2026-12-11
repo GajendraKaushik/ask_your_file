@@ -74,7 +74,8 @@ export async function registerDocumentUpload(
     version_number: number;
     storage_path: string;
   }[];
-  if (!registration) throw new AppError("INTERNAL_ERROR", { internalDetail: "no registration row" });
+  if (!registration)
+    throw new AppError("INTERNAL_ERROR", { internalDetail: "no registration row" });
   return {
     documentId: registration.document_id,
     versionId: registration.version_id,

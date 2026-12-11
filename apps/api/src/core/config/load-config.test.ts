@@ -31,7 +31,11 @@ describe("loadConfig", () => {
   });
 
   it("applies defaults for optional variables", () => {
-    const config = loadConfig({ ...TEST_ENVIRONMENT, WEB_ORIGINS: "http://localhost:3000" });
+    const config = loadConfig({
+      SUPABASE_URL: TEST_ENVIRONMENT.SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: TEST_ENVIRONMENT.SUPABASE_PUBLISHABLE_KEY,
+      WEB_ORIGINS: "http://localhost:3000",
+    });
     expect(config.PORT).toBe(4000);
     expect(config.NODE_ENV).toBe("development");
   });

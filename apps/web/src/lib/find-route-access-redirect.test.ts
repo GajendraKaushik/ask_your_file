@@ -3,9 +3,7 @@ import { findRouteAccessRedirect } from "./find-route-access-redirect";
 
 describe("findRouteAccessRedirect", () => {
   it("sends signed-out visitors to login and remembers where they were going", () => {
-    expect(findRouteAccessRedirect("/chat", "?doc=1", false)).toBe(
-      "/login?next=%2Fchat%3Fdoc%3D1",
-    );
+    expect(findRouteAccessRedirect("/chat", "?doc=1", false)).toBe("/login?next=%2Fchat%3Fdoc%3D1");
   });
 
   it("lets signed-out visitors reach the sign-in pages and email links", () => {

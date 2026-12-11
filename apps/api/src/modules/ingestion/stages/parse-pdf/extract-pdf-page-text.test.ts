@@ -29,7 +29,9 @@ describe("extractPdfPageText", () => {
   });
 
   it("reads Japanese text set in a font that relies on a predefined character map", async () => {
-    const pdf = await readFile(new URL("./__fixtures__/japanese-predefined-cmap.pdf", import.meta.url));
+    const pdf = await readFile(
+      new URL("./__fixtures__/japanese-predefined-cmap.pdf", import.meta.url),
+    );
     const [page] = await extractPdfPageText(new Uint8Array(pdf));
     expect(page?.items.map((item) => item.text).join("")).toContain("日本語テキスト");
   });

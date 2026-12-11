@@ -16,7 +16,9 @@ import {
 
 const isolationEnvironment = readIsolationEnvironment();
 if (!isolationEnvironment && process.env.CI) {
-  throw new Error("TEST_SUPABASE_* must be set in CI; the isolation suite may never be skipped there.");
+  throw new Error(
+    "TEST_SUPABASE_* must be set in CI; the isolation suite may never be skipped there.",
+  );
 }
 const SETUP_TIMEOUT_MS = 60_000;
 const PERMISSION_DENIED = "42501";

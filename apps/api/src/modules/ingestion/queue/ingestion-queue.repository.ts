@@ -49,12 +49,16 @@ function toClaimedJob(row: ClaimedJobRow): ClaimedIngestionJob {
 
 function throwIfDatabaseFailed(error: { message: string } | null, operation: string): void {
   if (error) {
-    throw new IngestionError("INGESTION_FAILED", false, { internalDetail: `${operation}: ${error.message}` });
+    throw new IngestionError("INGESTION_FAILED", false, {
+      internalDetail: `${operation}: ${error.message}`,
+    });
   }
 }
 
 /** Returns the next runnable job, now marked processing, or null when the queue is empty. */
-export async function claimNextIngestionJob(db: SupabaseClient): Promise<ClaimedIngestionJob | null> {
+export async function claimNextIngestionJob(
+  db: SupabaseClient,
+): Promise<ClaimedIngestionJob | null> {
   const { data: rows, error } = await db.rpc("claim_next_ingestion_job");
   throwIfDatabaseFailed(error, "claim job");
   const [row] = (rows ?? []) as ClaimedJobRow[];

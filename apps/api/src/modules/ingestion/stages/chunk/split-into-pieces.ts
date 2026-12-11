@@ -7,7 +7,11 @@ function findSentenceBoundaries(text: string): number[] {
   return [...text.matchAll(SENTENCE_END)].map((match) => (match.index ?? 0) + match[0].length);
 }
 
-function findLastBoundaryAtOrBefore(boundaries: number[], limit: number, minimum: number): number | null {
+function findLastBoundaryAtOrBefore(
+  boundaries: number[],
+  limit: number,
+  minimum: number,
+): number | null {
   const candidates = boundaries.filter((boundary) => boundary > minimum && boundary <= limit);
   return candidates.at(-1) ?? null;
 }

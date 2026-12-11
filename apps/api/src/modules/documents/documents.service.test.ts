@@ -17,6 +17,7 @@ const REGISTRATION = {
 
 describe("uploadDocument", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.mocked(repository.registerDocumentUpload).mockResolvedValue(REGISTRATION);
     vi.mocked(repository.storeDocumentFile).mockResolvedValue();
     vi.mocked(repository.markDocumentUploadComplete).mockResolvedValue(true);
@@ -74,7 +75,8 @@ describe("uploadDocument", () => {
       title: "😀".repeat(300),
       replaceDocumentId: undefined,
     });
-    const [, registeredUpload] = vi.mocked(repository.registerDocumentUpload).mock.calls.at(-1) ?? [];
+    const [, registeredUpload] =
+      vi.mocked(repository.registerDocumentUpload).mock.calls.at(-1) ?? [];
     expect(Array.from(registeredUpload?.title ?? "")).toHaveLength(255);
   });
 
@@ -93,7 +95,10 @@ describe("uploadDocument", () => {
 
     expect(failure).toBeInstanceOf(AppError);
     expect((failure as AppError).cause).toBeInstanceOf(AggregateError);
-    expect(((failure as AppError).cause as AggregateError).errors).toEqual([storageError, rollbackError]);
+    expect(((failure as AppError).cause as AggregateError).errors).toEqual([
+      storageError,
+      rollbackError,
+    ]);
   });
 
   it("never registers a file that fails validation", async () => {

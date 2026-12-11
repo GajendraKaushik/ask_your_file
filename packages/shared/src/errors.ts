@@ -44,8 +44,7 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   CHAT_NOT_FOUND: "We couldn't find that conversation. It may have been deleted.",
   FILE_REQUIRED: "Choose a file to upload.",
   EMPTY_FILE: "This file is empty. Choose a file that has content.",
-  FILE_TOO_LARGE:
-    `This file is larger than ${MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE} MB. Split it or upload a smaller file.`,
+  FILE_TOO_LARGE: `This file is larger than ${MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE} MB. Split it or upload a smaller file.`,
   UNSUPPORTED_FILE_TYPE:
     "This file type isn't supported. Upload a PDF, Word (.docx), text or Markdown file.",
   DUPLICATE_DOCUMENT: "You've already uploaded this exact file.",

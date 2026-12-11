@@ -47,7 +47,10 @@ export async function uploadDocument(
   db: SupabaseClient,
   upload: DocumentUpload,
 ): Promise<UploadDocumentResponse> {
-  const { mimeType, fileExtension } = await validateUploadedFile(upload.fileBuffer, upload.fileName);
+  const { mimeType, fileExtension } = await validateUploadedFile(
+    upload.fileBuffer,
+    upload.fileName,
+  );
   const registration = await registerDocumentUpload(db, {
     title: toDocumentTitle(upload.title ?? upload.fileName),
     sha256: computeSha256(upload.fileBuffer),
@@ -80,7 +83,10 @@ export async function listDocuments(db: SupabaseClient): Promise<DocumentSummary
   return rows.map(toDocumentSummary).filter((summary) => summary !== null);
 }
 
-export async function getDocument(db: SupabaseClient, documentId: string): Promise<DocumentSummary> {
+export async function getDocument(
+  db: SupabaseClient,
+  documentId: string,
+): Promise<DocumentSummary> {
   const row = await findDocumentRow(db, documentId);
   const summary = row ? toDocumentSummary(row) : null;
   if (!summary) throw new AppError("DOCUMENT_NOT_FOUND");

@@ -127,7 +127,10 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
     if (!headingWithoutBody) return;
     const pages = { pageStart: headingWithoutBody.pageStart, pageEnd: headingWithoutBody.pageEnd };
     const heading = { text: headingWithoutBody.text, spans: headingWithoutBody.spans };
-    const pieces = heading.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(heading, MAX_CHUNK_CHARACTERS) : [heading];
+    const pieces =
+      heading.text.length > MAX_CHUNK_CHARACTERS
+        ? splitIntoPieces(heading, MAX_CHUNK_CHARACTERS)
+        : [heading];
     for (const piece of pieces) emitChunk("text", piece, pages, null);
     headingWithoutBody = null;
   };
@@ -149,7 +152,10 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
     for (const part of parts) {
       const tableIndex = part.table ? emitChunk("table", part.table, pages, null) : null;
       for (const row of part.rows) {
-        const pieces = row.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(row, MAX_CHUNK_CHARACTERS) : [row];
+        const pieces =
+          row.text.length > MAX_CHUNK_CHARACTERS
+            ? splitIntoPieces(row, MAX_CHUNK_CHARACTERS)
+            : [row];
         for (const piece of pieces) emitChunk("table_row", piece, pages, tableIndex);
       }
     }
@@ -159,7 +165,9 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
     headingWithoutBody = null;
     const located = { text: block.text, spans: block.spans };
     const pieces =
-      block.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(located, PIECE_CHARACTERS) : [located];
+      block.text.length > MAX_CHUNK_CHARACTERS
+        ? splitIntoPieces(located, PIECE_CHARACTERS)
+        : [located];
     const pages = { pageStart: block.pageStart, pageEnd: block.pageEnd };
     pieces.forEach((piece, index) => {
       const roomForOverlap = MAX_CHUNK_CHARACTERS - piece.text.length - PARAGRAPH_SEPARATOR.length;

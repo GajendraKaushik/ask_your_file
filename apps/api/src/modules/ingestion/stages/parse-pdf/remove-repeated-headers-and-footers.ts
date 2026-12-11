@@ -24,7 +24,10 @@ export function removeRepeatedHeadersAndFooters(pages: PdfPageLines[]): PdfPageL
     }
   }
 
-  const minimumPages = Math.max(MIN_PAGES_FOR_DETECTION, Math.ceil(pages.length * MIN_REPEAT_SHARE));
+  const minimumPages = Math.max(
+    MIN_PAGES_FOR_DETECTION,
+    Math.ceil(pages.length * MIN_REPEAT_SHARE),
+  );
   const bodyFontSize = findBodyFontSize(pages.flatMap((page) => page.lines));
   const maxRunningHeadFontSize = bodyFontSize * LARGER_THAN_BODY_RATIO;
   const isRunningHead = (line: TextLine, pageHeight: number) =>

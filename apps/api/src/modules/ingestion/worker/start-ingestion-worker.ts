@@ -18,7 +18,7 @@ interface IngestionWorkerOptions {
   staleAfterSeconds: number;
 }
 
-export interface RunningIngestionWorker {
+interface RunningIngestionWorker {
   /** Finishes the job in progress, then stops polling. */
   stop: () => Promise<void>;
 }
@@ -57,7 +57,9 @@ export function startIngestionWorker(options: IngestionWorkerOptions): RunningIn
 
   async function recordFailure(job: ClaimedIngestionJob, error: unknown): Promise<void> {
     const ingestionError = toIngestionError(error);
-    const retryAfterSeconds = ingestionError.isPermanent ? null : computeRetryDelaySeconds(job.attempts);
+    const retryAfterSeconds = ingestionError.isPermanent
+      ? null
+      : computeRetryDelaySeconds(job.attempts);
     logger.warn(
       { jobId: job.jobId, versionId: job.versionId, code: ingestionError.code, retryAfterSeconds },
       "ingestion attempt failed",

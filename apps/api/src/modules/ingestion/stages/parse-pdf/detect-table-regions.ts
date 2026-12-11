@@ -24,7 +24,9 @@ interface ColumnRange {
 }
 
 function overlapWidth(segment: LineSegment, column: ColumnRange, tolerance: number): number {
-  return Math.min(segment.right, column.right + tolerance) - Math.max(segment.x, column.x - tolerance);
+  return (
+    Math.min(segment.right, column.right + tolerance) - Math.max(segment.x, column.x - tolerance)
+  );
 }
 
 /** The column each segment falls in, left to right, or null when the line doesn't fit the grid. */
@@ -48,7 +50,11 @@ function matchSegmentsToColumns(
   return indices;
 }
 
-function widenColumns(columns: ColumnRange[], segments: LineSegment[], indices: number[]): ColumnRange[] {
+function widenColumns(
+  columns: ColumnRange[],
+  segments: LineSegment[],
+  indices: number[],
+): ColumnRange[] {
   return columns.map((column, index) => {
     const segment = segments[indices.indexOf(index)];
     return segment

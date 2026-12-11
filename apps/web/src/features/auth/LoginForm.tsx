@@ -22,7 +22,9 @@ export function LoginForm() {
   const humanCheck = useHumanCheck();
   const { isSubmitting, errorMessage, errorCode, submit } = useAuthSubmission();
   const linkError =
-    searchParams.get("error") === "link_invalid" ? describeAuthError({ code: "otp_expired" }) : null;
+    searchParams.get("error") === "link_invalid"
+      ? describeAuthError({ code: "otp_expired" })
+      : null;
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

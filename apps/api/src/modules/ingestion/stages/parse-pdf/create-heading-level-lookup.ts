@@ -1,4 +1,8 @@
-import { findBodyFontSize, LARGER_THAN_BODY_RATIO, roundFontSizeToHalfPoint } from "./font-sizes.js";
+import {
+  findBodyFontSize,
+  LARGER_THAN_BODY_RATIO,
+  roundFontSizeToHalfPoint,
+} from "./font-sizes.js";
 import type { TextLine } from "./pdf-text-types.js";
 
 /** A line is a heading candidate when its text is at least this much larger than body text. */
