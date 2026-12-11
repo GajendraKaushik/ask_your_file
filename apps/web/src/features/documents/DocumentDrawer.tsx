@@ -75,6 +75,11 @@ export function DocumentDrawer({
           {describeFailure(version)}
         </p>
       )}
+      {version.status === "ready" && document.activeVersion === null && (
+        <p role="status" className="text-sm text-slate-600">
+          This document is not searched, because a newer document replaced it.
+        </p>
+      )}
       {likelyPrevious && (
         <VersionPrompt
           previous={likelyPrevious}
@@ -87,6 +92,7 @@ export function DocumentDrawer({
         <VersionChangesPanel
           documentId={document.id}
           previousDocumentId={replacedId}
+          comparedWithTitle={document.replacedDocument?.title ?? null}
           versionKey={`${version.id}:${replacedId ?? ""}`}
         />
       )}

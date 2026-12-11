@@ -5,6 +5,8 @@ import { useVersionChanges } from "./use-version-changes";
 interface VersionChangesPanelProps {
   documentId: string;
   previousDocumentId: string | null;
+  /** Title of the document it is compared with, when that is a replaced document rather than an earlier version. */
+  comparedWithTitle: string | null;
   versionKey: string;
 }
 
@@ -12,6 +14,7 @@ interface VersionChangesPanelProps {
 export function VersionChangesPanel({
   documentId,
   previousDocumentId,
+  comparedWithTitle,
   versionKey,
 }: VersionChangesPanelProps) {
   const state = useVersionChanges(documentId, previousDocumentId, versionKey);
@@ -35,7 +38,9 @@ export function VersionChangesPanel({
   return (
     <section aria-labelledby="changes-title" className="flex flex-col gap-2 text-sm">
       <h3 id="changes-title" className="font-medium text-slate-900">
-        Changes since version {previousVersionNumber}
+        {comparedWithTitle
+          ? `Changes since “${comparedWithTitle}”`
+          : `Changes since version ${previousVersionNumber}`}
       </h3>
       {!hasChanges && <p className="text-slate-600">No section changed.</p>}
       <ChangeList label="Added" sections={addedSections} />
