@@ -18,7 +18,7 @@ import { ERROR_MESSAGES } from "@cwyd/shared";
 
 export function DocumentsWorkspace() {
   const { documents, loadError, isSlow, refresh } = useDocuments();
-  const { toasts, showToast } = useToasts();
+  const { toasts, showToast, dismissToast } = useToasts();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DocumentSummary | null>(null);
@@ -77,6 +77,15 @@ export function DocumentsWorkspace() {
           progress={uploadProgress}
           onFileChosen={(file) => void handleFile(file)}
         />
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="text-sm font-medium text-brand-700 underline"
+          >
+            Refresh list
+          </button>
+        </div>
         {loadError && (
           <div
             role="alert"
@@ -127,7 +136,7 @@ export function DocumentsWorkspace() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
-      <Toaster toasts={toasts} />
+      <Toaster toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }

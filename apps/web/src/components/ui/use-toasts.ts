@@ -1,8 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
-const TOAST_LIFETIME_MS = 5000;
+import { useCallback, useRef, useState } from "react";
 
 export interface Toast {
   id: number;
@@ -10,22 +8,20 @@ export interface Toast {
   tone: "success" | "error";
 }
 
-/** Short messages that disappear on their own; the region that shows them is announced to screen readers. */
+/** Short messages; each one is removed by its own id, so toasts can be dismissed in any order. */
 export function useToasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const nextIdRef = useRef(0);
 
   const showToast = useCallback((message: string, tone: Toast["tone"]) => {
-    setToasts((current) => [...current, { id: Date.now() + Math.random(), message, tone }]);
+    nextIdRef.current += 1;
+    const id = nextIdRef.current;
+    setToasts((current) => [...current, { id, message, tone }]);
   }, []);
 
-  useEffect(() => {
-    if (toasts.length === 0) return;
-    const timer = window.setTimeout(
-      () => setToasts((current) => current.slice(1)),
-      TOAST_LIFETIME_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [toasts]);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
 
-  return { toasts, showToast };
+  return { toasts, showToast, dismissToast };
 }
