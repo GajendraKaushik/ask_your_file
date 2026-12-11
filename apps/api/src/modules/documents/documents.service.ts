@@ -97,8 +97,9 @@ export async function getDocument(
 }
 
 /**
- * Removes the stored files first, then the rows. If the rows cannot be removed, the document is still
- * there and the same delete can be repeated, so nothing is left unreachable.
+ * Files are removed before the row, so a failure never leaves a stored file that no listed document
+ * points to. If the row delete then fails, the document stays listed without its file; deleting it
+ * again repeats this sequence.
  */
 export async function deleteDocument(db: SupabaseClient, documentId: string): Promise<void> {
   await getDocument(db, documentId);
