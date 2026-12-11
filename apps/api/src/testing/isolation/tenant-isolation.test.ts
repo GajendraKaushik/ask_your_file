@@ -9,6 +9,7 @@ import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-sup
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {
   buildUniformTestEmbedding,
+  createTenant,
   createTestResourceRegistry,
   createTwoTenantFixture,
   readIsolationEnvironment,
@@ -48,6 +49,7 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
         ...TEST_ENVIRONMENT,
         SUPABASE_URL: isolationEnvironment.supabaseUrl,
         SUPABASE_PUBLISHABLE_KEY: isolationEnvironment.supabasePublishableKey,
+        SUPABASE_SECRET_KEY: isolationEnvironment.supabaseSecretKey,
       }),
       logger: createLogger("silent"),
       verifyAccessToken: createSupabaseAccessTokenVerifier(isolationEnvironment),
@@ -387,5 +389,110 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
     expect(ownResponse.status).toBe(200);
     expect(ownResponse.body.expiresInSeconds).toBe(60);
     expect(ownResponse.body.url).toMatch(/token=/);
+  });
+
+  function disposableTenant(label: string) {
+    if (!isolationEnvironment || !registry) throw new Error("isolation environment missing");
+    return createTenant(isolationEnvironment, registry, label);
+  }
+
+  it("deletes a document with a receipt that finds nothing left, and redacts the answer that cited it", async () => {
+    const tenant = await disposableTenant("doc-receipt");
+    const { data: chat, error: chatError } = await fixture.admin
+      .from("chats")
+      .insert({ user_id: tenant.userId })
+      .select("id")
+      .single();
+    if (chatError || !chat) throw new Error(`could not seed a chat: ${chatError?.message}`);
+    await fixture.admin.from("messages").insert({
+      chat_id: chat.id,
+      user_id: tenant.userId,
+      role: "assistant",
+      content: "A quote taken from the document.",
+      answer: { state: "answered" },
+      cited_document_ids: [tenant.documentId],
+    });
+
+    const response = await request(buildRealApp())
+      .delete(`/documents/${tenant.documentId}`)
+      .set("Authorization", `Bearer ${tenant.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      documentId: tenant.documentId,
+      remainingReferenceCount: 0,
+      attempts: 1,
+    });
+    expect(response.body.removedFileCount).toBeGreaterThan(0);
+
+    const { data: message } = await fixture.admin
+      .from("messages")
+      .select("content, answer, cited_document_ids")
+      .eq("chat_id", chat.id)
+      .single();
+    expect(message).toEqual({
+      content: "This answer cited a document that was deleted, so it was removed.",
+      answer: null,
+      cited_document_ids: [],
+    });
+  });
+
+  it("answers 404 when a document that was already deleted is deleted again", async () => {
+    const tenant = await disposableTenant("doc-twice");
+    const app = buildRealApp();
+    const auth = `Bearer ${tenant.accessToken}`;
+    await request(app).delete(`/documents/${tenant.documentId}`).set("Authorization", auth);
+    const again = await request(app)
+      .delete(`/documents/${tenant.documentId}`)
+      .set("Authorization", auth);
+    expect(again.status).toBe(404);
+    expect(again.body.code).toBe("DOCUMENT_NOT_FOUND");
+  });
+
+  it("deletes an account with its documents and chats, and leaves other users' documents alone", async () => {
+    const doomed = await disposableTenant("account-delete");
+    const response = await request(buildRealApp())
+      .delete("/account")
+      .set("Authorization", `Bearer ${doomed.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      removedDocumentCount: 1,
+      remainingReferenceCount: 0,
+      attempts: 1,
+    });
+
+    const { error: lookupError } = await fixture.admin.auth.admin.getUserById(doomed.userId);
+    expect(lookupError?.status).toBe(404);
+    const survivor = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    expect(survivor.status).toBe(200);
+  });
+
+  it("deletes an account that has no documents", async () => {
+    const empty = await disposableTenant("account-empty");
+    await fixture.admin.from("documents").delete().eq("id", empty.documentId);
+    const response = await request(buildRealApp())
+      .delete("/account")
+      .set("Authorization", `Bearer ${empty.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ removedDocumentCount: 0, remainingReferenceCount: 0 });
+  });
+
+  it("removes files in the user's folder that no version row points to, and counts them", async () => {
+    const doomed = await disposableTenant("account-stray");
+    const strayPath = `${doomed.userId}/stray-without-version.txt`;
+    await fixture.admin.storage
+      .from("documents")
+      .upload(strayPath, "left behind", { contentType: "text/plain" });
+
+    const response = await request(buildRealApp())
+      .delete("/account")
+      .set("Authorization", `Bearer ${doomed.accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.removedFileCount).toBeGreaterThanOrEqual(2);
+    expect(response.body.remainingReferenceCount).toBe(0);
+
+    const { data: left } = await fixture.admin.storage.from("documents").list(doomed.userId);
+    expect(left ?? []).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import {
+  deletionReceiptSchema,
+  type DeletionReceipt,
   documentFileUrlResponseSchema,
   documentListResponseSchema,
   uploadDocumentResponseSchema,
@@ -21,9 +23,10 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
   return documentListResponseSchema.parse(await response.json()).documents;
 }
 
-export async function deleteDocument(documentId: string): Promise<void> {
+export async function deleteDocument(documentId: string): Promise<DeletionReceipt> {
   const response = await apiRequest(`/documents/${documentId}`, { method: "DELETE" });
   await throwIfResponseFailed(response);
+  return deletionReceiptSchema.parse(await response.json());
 }
 
 interface UploadOptions {

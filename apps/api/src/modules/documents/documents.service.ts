@@ -1,24 +1,36 @@
 import {
   DOCUMENTS_BUCKET,
+  type DeletionReceipt,
   type DocumentFileUrlResponse,
   type DocumentSummary,
   type UploadDocumentResponse,
 } from "@cwyd/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  countRemainingTotal,
+  runDeletionAttempts,
+} from "../../core/deletion/run-deletion-attempts.js";
+import { countRowsWhere } from "../../core/supabase/count-rows.js";
 import { AppError } from "../../core/errors/app-error.js";
 import { computeSha256 } from "./compute-sha256.js";
 import {
   cancelDocumentUpload,
-  deleteDocumentRow,
   findDocumentRow,
   findStoredVersion,
+  countCitingAnswers,
+  countDocumentReferences,
+  deleteDocumentRow,
   listDocumentRows,
-  listVersionStoragePaths,
+  listStoredFilesUnderAll,
+  listVersionRefs,
   markDocumentUploadComplete,
+  redactAnswersCitingDocument,
   registerDocumentUpload,
   removeDocumentFile,
   removeDocumentFiles,
+  storageFoldersOf,
   storeDocumentFile,
+  type VersionRef,
 } from "./documents.repository.js";
 import { toDocumentSummary } from "./to-document-summary.js";
 import { toDocumentTitle } from "./to-document-title.js";
@@ -103,14 +115,66 @@ export async function getDocument(
 }
 
 /**
- * Files are removed before the row, so a failure never leaves a stored file that no listed document
- * points to. If the row delete then fails, the document stays listed without its file; deleting it
- * again repeats this sequence.
+ * Removes the files, redacts the answers that cited the document, then deletes the row (which cascades to
+ * versions and chunks), and only then counts what is left. Redaction comes before the row so a failed
+ * redaction can still be retried while the document exists. Versions are recorded before the first attempt
+ * and again during each one, so a version added during deletion is still cleaned up and counted.
  */
-export async function deleteDocument(db: SupabaseClient, documentId: string): Promise<void> {
-  await getDocument(db, documentId);
-  await removeDocumentFiles(db, await listVersionStoragePaths(db, documentId));
-  await deleteDocumentRow(db, documentId);
+export async function deleteDocumentCompletely(
+  db: SupabaseClient,
+  documentId: string,
+  onAttemptFailed: (error: unknown) => void,
+): Promise<DeletionReceipt> {
+  const summary = await getDocument(db, documentId);
+  const knownVersions = new Map<string, VersionRef>();
+  const removedChunkCount = await countRowsWhere(db, "chunks", "document_id", [documentId]);
+  const redactedMessageCount = await countCitingAnswers(db, documentId);
+  await rememberVersions(db, documentId, knownVersions);
+  const removedVersionCount = knownVersions.size;
+  const removedFileCount = (
+    await listStoredFilesUnderAll(db, storageFoldersOf([...knownVersions.values()]))
+  ).length;
+  const { attempts, remaining } = await runDeletionAttempts(
+    () => removeDocumentLeftovers(db, documentId, knownVersions),
+    () => countDocumentReferences(db, documentId, [...knownVersions.values()]),
+    onAttemptFailed,
+  );
+  return {
+    documentId,
+    title: summary.title,
+    removedVersionCount,
+    removedFileCount,
+    removedChunkCount,
+    redactedMessageCount,
+    remainingReferenceCount: countRemainingTotal(remaining),
+    attempts,
+    verifiedAt: new Date().toISOString(),
+  };
+}
+
+async function rememberVersions(
+  db: SupabaseClient,
+  documentId: string,
+  knownVersions: Map<string, VersionRef>,
+): Promise<void> {
+  for (const version of await listVersionRefs(db, documentId)) {
+    knownVersions.set(version.versionId, version);
+  }
+}
+
+async function removeDocumentLeftovers(
+  db: SupabaseClient,
+  documentId: string,
+  knownVersions: Map<string, VersionRef>,
+): Promise<void> {
+  await rememberVersions(db, documentId, knownVersions);
+  const versions = [...knownVersions.values()];
+  const storedPaths = await listStoredFilesUnderAll(db, storageFoldersOf(versions));
+  await removeDocumentFiles(db, [
+    ...new Set([...versions.map((version) => version.storagePath), ...storedPaths]),
+  ]);
+  await redactAnswersCitingDocument(db, documentId);
+  if (await findDocumentRow(db, documentId)) await deleteDocumentRow(db, documentId);
 }
 
 /** Short enough that a copied link is useless soon after it was shown. */

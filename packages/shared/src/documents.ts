@@ -1,3 +1,4 @@
+import { deletionVerificationFields } from "./deletion-verification-fields.js";
 import { z } from "zod";
 import { ERROR_CODES } from "./errors.js";
 import { isoTimestampSchema } from "./iso-timestamp-schema.js";
@@ -101,12 +102,10 @@ export type DocumentFileUrlResponse = z.infer<typeof documentFileUrlResponseSche
 export const deletionReceiptSchema = z.object({
   documentId: z.uuid(),
   title: z.string(),
-  removedFileCount: z.number().int().nonnegative(),
   removedVersionCount: z.number().int().nonnegative(),
   removedChunkCount: z.number().int().nonnegative(),
   redactedMessageCount: z.number().int().nonnegative(),
-  remainingReferenceCount: z.number().int().nonnegative(),
-  verifiedAt: isoTimestampSchema,
+  ...deletionVerificationFields,
 });
 
 export type DeletionReceipt = z.infer<typeof deletionReceiptSchema>;

@@ -55,8 +55,15 @@ export function DocumentsWorkspace() {
     if (!pendingDelete) return;
     setIsDeleting(true);
     try {
-      await deleteDocument(pendingDelete.id);
-      showToast(`Deleted “${pendingDelete.title}”.`, "success");
+      const receipt = await deleteDocument(pendingDelete.id);
+      if (receipt.remainingReferenceCount === 0) {
+        showToast(`Deleted “${pendingDelete.title}”.`, "success");
+      } else {
+        showToast(
+          `“${pendingDelete.title}” could not be fully deleted. Try again in a moment.`,
+          "error",
+        );
+      }
       setSelectedId(null);
       setPendingDelete(null);
       await refresh();
@@ -131,7 +138,7 @@ export function DocumentsWorkspace() {
       {pendingDelete && (
         <ConfirmDialog
           heading="Delete this document?"
-          description={`“${pendingDelete.title}” and all its versions will be removed. Answers that cited it will be marked as deleted sources.`}
+          description={`“${pendingDelete.title}” and all its versions will be removed. Answers that cited it will be replaced with a note that its source was deleted.`}
           confirmLabel="Delete document"
           isBusy={isDeleting}
           onConfirm={() => void confirmDelete()}

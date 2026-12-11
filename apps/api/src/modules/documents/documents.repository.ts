@@ -1,6 +1,8 @@
 import { DOCUMENTS_BUCKET, isErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
+import { countRowsWhere } from "../../core/supabase/count-rows.js";
+import { NOTHING_REMAINING, type DeletionCounts } from "../../core/deletion/deletion-counts.js";
 
 const BUSINESS_RULE_SQLSTATE = "P0001";
 
@@ -140,25 +142,111 @@ export async function findDocumentRow(
   return row as unknown as DocumentRow | null;
 }
 
-export async function listVersionStoragePaths(
+export interface VersionRef {
+  versionId: string;
+  storagePath: string;
+}
+
+export async function listVersionRefs(
   db: SupabaseClient,
   documentId: string,
-): Promise<string[]> {
+): Promise<VersionRef[]> {
   const { data, error } = await db
     .from("document_versions")
-    .select("storage_path")
+    .select("id, storage_path")
     .eq("document_id", documentId);
   if (error) throw toAppErrorFromDatabase(error);
-  return (data ?? []).map((row) => row.storage_path);
+  return (data ?? []).map((row) => ({ versionId: row.id, storagePath: row.storage_path }));
 }
+
+const STORAGE_PAGE_SIZE = 100;
+
+/** Every file under a folder, found by listing rather than from version rows, so strays are seen too. */
+export async function listStoredFilesUnder(db: SupabaseClient, folder: string): Promise<string[]> {
+  const files: string[] = [];
+  for (let offset = 0; ; offset += STORAGE_PAGE_SIZE) {
+    const { data, error } = await db.storage
+      .from(DOCUMENTS_BUCKET)
+      .list(folder, { limit: STORAGE_PAGE_SIZE, offset });
+    if (error)
+      throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
+    for (const entry of data ?? []) {
+      const entryPath = `${folder}/${entry.name}`;
+      if (entry.id) files.push(entryPath);
+      else files.push(...(await listStoredFilesUnder(db, entryPath)));
+    }
+    if ((data?.length ?? 0) < STORAGE_PAGE_SIZE) return files;
+  }
+}
+
+/** The folders that hold a document's files; each version's file lives beside the others of its document. */
+export function storageFoldersOf(versions: VersionRef[]): string[] {
+  const folders = versions.map((version) =>
+    version.storagePath.slice(0, version.storagePath.lastIndexOf("/")),
+  );
+  return [...new Set(folders)];
+}
+
+export async function listStoredFilesUnderAll(
+  db: SupabaseClient,
+  folders: string[],
+): Promise<string[]> {
+  const files: string[] = [];
+  for (const folder of folders) files.push(...(await listStoredFilesUnder(db, folder)));
+  return files;
+}
+
+/** Answers that cite the document; what the deletion has to redact. */
+export async function countCitingAnswers(db: SupabaseClient, documentId: string): Promise<number> {
+  const { count, error } = await db
+    .from("messages")
+    .select("*", { count: "exact", head: true })
+    .contains("cited_document_ids", [documentId]);
+  if (error) throw toAppErrorFromDatabase(error);
+  return count ?? 0;
+}
+
+/**
+ * Everything the deletion must have removed. Ingestion jobs are not counted: the signed-in role cannot read
+ * that table, and each job is deleted with its version, which the version count already covers.
+ */
+export async function countDocumentReferences(
+  db: SupabaseClient,
+  documentId: string,
+  versions: VersionRef[],
+): Promise<DeletionCounts> {
+  return {
+    ...NOTHING_REMAINING,
+    documents: await countRowsWhere(db, "documents", "id", [documentId]),
+    versions: await countRowsWhere(db, "document_versions", "document_id", [documentId]),
+    chunks: await countRowsWhere(db, "chunks", "document_id", [documentId]),
+    citingAnswers: await countCitingAnswers(db, documentId),
+    storedFiles: (await listStoredFilesUnderAll(db, storageFoldersOf(versions))).length,
+  };
+}
+
+/** Replaces the answers that cited the document; the function checks the caller owns them. */
+export async function redactAnswersCitingDocument(
+  db: SupabaseClient,
+  documentId: string,
+): Promise<void> {
+  const { error } = await db.rpc("redact_answers_citing_document", { p_document_id: documentId });
+  if (error) throw toAppErrorFromDatabase(error);
+}
+
+/** Removed in batches, so one very large account cannot make every attempt fail on request size. */
+const STORAGE_REMOVE_BATCH_SIZE = 100;
 
 export async function removeDocumentFiles(
   db: SupabaseClient,
   storagePaths: string[],
 ): Promise<void> {
-  if (storagePaths.length === 0) return;
-  const { error } = await db.storage.from(DOCUMENTS_BUCKET).remove(storagePaths);
-  if (error) throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
+  for (let start = 0; start < storagePaths.length; start += STORAGE_REMOVE_BATCH_SIZE) {
+    const batch = storagePaths.slice(start, start + STORAGE_REMOVE_BATCH_SIZE);
+    const { error } = await db.storage.from(DOCUMENTS_BUCKET).remove(batch);
+    if (error)
+      throw new AppError("INTERNAL_ERROR", { internalDetail: `storage: ${error.message}` });
+  }
 }
 
 /**

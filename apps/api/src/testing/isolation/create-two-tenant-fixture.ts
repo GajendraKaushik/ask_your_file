@@ -55,7 +55,8 @@ export function createTestResourceRegistry(
       }
       for (const userId of registry.userIds) {
         const { error } = await admin.auth.admin.deleteUser(userId);
-        if (error) failures.push(error);
+        // A test may already have deleted the account; that is the outcome it wanted, not a leak.
+        if (error && error.status !== 404) failures.push(error);
       }
       if (failures.length > 0) throw new AggregateError(failures, "isolation cleanup failed");
     },
@@ -142,7 +143,7 @@ async function seedSearchableDocument(
   return { documentId, storagePath };
 }
 
-async function createTenant(
+export async function createTenant(
   environment: IsolationEnvironment,
   registry: TestResourceRegistry,
   label: string,
