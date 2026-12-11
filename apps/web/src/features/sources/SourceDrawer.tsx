@@ -1,12 +1,18 @@
 "use client";
 
 import type { VerifiedClaim } from "@cwyd/shared";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { useModalFocus } from "../../components/ui/use-modal-focus";
-import { PdfSourceViewer } from "./PdfSourceViewer";
 import { PreviewUnavailableNote } from "./PreviewUnavailableNote";
 import { useSourceFile } from "./use-source-file";
+
+/** The PDF library reads browser-only objects when it loads, so it is loaded in the browser only. */
+const PdfSourceViewer = dynamic(
+  () => import("./PdfSourceViewer").then((module) => module.PdfSourceViewer),
+  { ssr: false, loading: () => <p className="text-sm text-slate-500">Loading the document…</p> },
+);
 
 interface SourceDrawerProps {
   claim: VerifiedClaim;
