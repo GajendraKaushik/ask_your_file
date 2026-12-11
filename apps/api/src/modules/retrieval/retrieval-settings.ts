@@ -13,6 +13,6 @@ export const RERANK_POOL_SIZE = 20;
 export const FINAL_PASSAGE_COUNT = 6;
 /** Cross-encoder logits: the top passage must reach these to count as sufficient or weak evidence. */
 export const SUFFICIENT_EVIDENCE_SCORE = 0;
-export const WEAK_EVIDENCE_SCORE = -4;
+export const WEAK_EVIDENCE_SCORE = -12;
 /** bge asks queries, not passages, to carry this instruction for retrieval. */
 export const QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: ";

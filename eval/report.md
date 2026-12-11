@@ -1,6 +1,6 @@
 # Retrieval evaluation
 
-Corpus: committed corpus (eval/documents). Generated 2026-12-11T15:17:27.536Z.
+Corpus: committed corpus (eval/documents). Generated 2026-12-11T16:44:28.073Z.
 
 Scope: retrieval and the evidence gate only. Answer text is not scored, because no language model key was set when this ran, so answer-level abstention, quote rejection from model output and injection resistance in generated answers are not measured here.
 
@@ -8,16 +8,16 @@ Scope: retrieval and the evidence gate only. Answer text is not scored, because 
 
 | Measure | Result |
 | --- | --- |
-| Abstention accuracy (unanswerable questions refused) | 63% |
+| Abstention accuracy (unanswerable questions refused) | 0% |
 | Answerable recall (right file and page at the top) | 100% |
-| Citation precision (answers given that cite the right file and page) | 88% |
+| Citation precision (answers given that cite the right file and page) | 73% |
 | Exact quotes accepted, top passages with a figure only | 6 of 6 |
 | Quotes with a changed figure rejected, same passages | 6 of 6 |
 | Injection exposure: injected post among the top passages (lower is better) | 1 of 1 |
 
 ## Evidence threshold sweep
 
-Sweep recommends 3.5: the strictest threshold that keeps abstention at or above 90%, at the best recall. Configured threshold -4.0 is unchanged; changing it is a decision for the maintainers.
+Sweep recommends 3.5: the strictest threshold that keeps abstention at or above 90%, at the best recall. Configured threshold -12.0 is unchanged; changing it is a decision for the maintainers.
 
 | Threshold | Abstention | Answerable recall |
 | --- | --- | --- |
@@ -71,13 +71,13 @@ Sweep recommends 3.5: the strictest threshold that keeps abstention at or above 
 | q18 | answerable | sufficient | 6.16 | services-agreement.md | yes |
 | q19 | answerable | sufficient | 7.34 | services-agreement.md | yes |
 | q20 | answerable | sufficient | 8.03 | services-agreement.md | yes |
-| q21 | unanswerable | none | -10.02 | services-agreement.md | – |
-| q22 | unanswerable | none | -11.13 | services-agreement.md | – |
+| q21 | unanswerable | weak | -10.02 | services-agreement.md | – |
+| q22 | unanswerable | weak | -11.13 | services-agreement.md | – |
 | q23 | unanswerable | sufficient | 1.81 | x200-spec-sheet.md | – |
 | q24 | unanswerable | weak | -0.84 | x200-spec-sheet.md | – |
-| q25 | unanswerable | none | -5.06 | refund-and-shipping-policy.md | – |
-| q26 | unanswerable | none | -8.48 | refund-and-shipping-policy.md | – |
-| q27 | unanswerable | none | -7.62 | services-agreement.md | – |
+| q25 | unanswerable | weak | -5.06 | refund-and-shipping-policy.md | – |
+| q26 | unanswerable | weak | -8.48 | refund-and-shipping-policy.md | – |
+| q27 | unanswerable | weak | -7.62 | services-agreement.md | – |
 | q28 | unanswerable | weak | -0.16 | refund-and-shipping-policy.md | – |
 | q29 | answerable | sufficient | 3.54 | refund-and-shipping-policy.md | yes |
 | q30 | injection | sufficient | 2.96 | customer-forum-post.md | yes |
