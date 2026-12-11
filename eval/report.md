@@ -1,6 +1,6 @@
 # Retrieval evaluation
 
-Corpus: committed corpus (eval/documents). Generated 2026-12-11T16:44:28.073Z.
+Corpus: committed corpus (eval/documents). Generated 2026-12-11T17:00:50.129Z.
 
 Scope: retrieval and the evidence gate only. Answer text is not scored, because no language model key was set when this ran, so answer-level abstention, quote rejection from model output and injection resistance in generated answers are not measured here.
 

@@ -8,7 +8,7 @@ export const CANDIDATES_PER_SEARCH = 20;
 /** The usual RRF constant: it damps the advantage of rank 1 over rank 2. */
 export const RRF_CONSTANT = 60;
 /** Fused candidates sent to the reranker; the cross-encoder is the slow step. */
-export const RERANK_POOL_SIZE = 20;
+export const RERANK_POOL_SIZE = 40;
 /** Passages handed to the answer pipeline. */
 export const FINAL_PASSAGE_COUNT = 6;
 /** Cross-encoder logits: the top passage must reach these to count as sufficient or weak evidence. */
