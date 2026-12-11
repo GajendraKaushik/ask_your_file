@@ -21,7 +21,7 @@ const LINES_BEFORE_FIRST_DATA_ROW = 2;
 function describeRow(header: string[], cells: string[]): string {
   const width = Math.max(header.length, cells.length);
   return Array.from({ length: width }, (_, index) => {
-    const label = header[index] || `Column ${index + 1}`;
+    const label = header[index]?.trim() || `Column ${index + 1}`;
     return `${label}: ${cells[index] ?? ""}`;
   }).join(" | ");
 }

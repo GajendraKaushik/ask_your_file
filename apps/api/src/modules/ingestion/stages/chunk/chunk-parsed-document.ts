@@ -6,6 +6,8 @@ import { splitIntoPieces } from "./split-into-pieces.js";
 import { splitTableBlock } from "./split-table-block.js";
 
 const OVERLAP_CHARACTERS = Math.round(MAX_CHUNK_CHARACTERS * OVERLAP_RATIO);
+/** Long paragraphs are cut this short, so the next piece always leaves room for an overlap. */
+const PIECE_CHARACTERS = MAX_CHUNK_CHARACTERS - OVERLAP_CHARACTERS;
 const PARAGRAPH_SEPARATOR = "\n\n";
 const SENTENCE_SEPARATOR = " ";
 
@@ -124,7 +126,9 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
   const emitHeadingWithoutBody = () => {
     if (!headingWithoutBody) return;
     const pages = { pageStart: headingWithoutBody.pageStart, pageEnd: headingWithoutBody.pageEnd };
-    emitChunk("text", { text: headingWithoutBody.text, spans: headingWithoutBody.spans }, pages, null);
+    const heading = { text: headingWithoutBody.text, spans: headingWithoutBody.spans };
+    const pieces = heading.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(heading, MAX_CHUNK_CHARACTERS) : [heading];
+    for (const piece of pieces) emitChunk("text", piece, pages, null);
     headingWithoutBody = null;
   };
 
@@ -139,9 +143,10 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
 
   const addTable = (block: ParsedBlock) => {
     flushBuffer(0);
-    headingWithoutBody = null;
+    const parts = splitTableBlock(block, MAX_CHUNK_CHARACTERS);
+    if (parts.length > 0) headingWithoutBody = null;
     const pages = { pageStart: block.pageStart, pageEnd: block.pageEnd };
-    for (const part of splitTableBlock(block, MAX_CHUNK_CHARACTERS)) {
+    for (const part of parts) {
       const tableIndex = part.table ? emitChunk("table", part.table, pages, null) : null;
       for (const row of part.rows) {
         const pieces = row.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(row, MAX_CHUNK_CHARACTERS) : [row];
@@ -154,9 +159,7 @@ export function chunkParsedDocument(document: ParsedDocument): DocumentChunk[] {
     headingWithoutBody = null;
     const located = { text: block.text, spans: block.spans };
     const pieces =
-      block.text.length > MAX_CHUNK_CHARACTERS
-        ? splitIntoPieces(located, MAX_CHUNK_CHARACTERS)
-        : [located];
+      block.text.length > MAX_CHUNK_CHARACTERS ? splitIntoPieces(located, PIECE_CHARACTERS) : [located];
     const pages = { pageStart: block.pageStart, pageEnd: block.pageEnd };
     pieces.forEach((piece, index) => {
       const roomForOverlap = MAX_CHUNK_CHARACTERS - piece.text.length - PARAGRAPH_SEPARATOR.length;

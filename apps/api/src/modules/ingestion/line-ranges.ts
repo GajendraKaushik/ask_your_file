@@ -1,4 +1,4 @@
-export interface LineRange {
+interface LineRange {
   start: number;
   end: number;
 }

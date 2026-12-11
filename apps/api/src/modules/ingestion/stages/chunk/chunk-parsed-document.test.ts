@@ -230,4 +230,30 @@ describe("chunkParsedDocument", () => {
       .map((chunk) => chunk.content);
     expect(rows).toEqual(["Item: Pen | Column 2: extra"]);
   });
+
+  it("overlaps consecutive pieces of one long paragraph", () => {
+    const words = Array.from({ length: 2500 }, (_, index) => `w${index}`).join(" ");
+    const chunks = chunkParsedDocument(documentOf([paragraph(words)]));
+    for (let index = 0; index + 1 < chunks.length; index += 1) {
+      const nextStart = chunks[index + 1]?.content.split(" ")[0] ?? "";
+      expect(chunks[index]?.content.includes(nextStart)).toBe(true);
+    }
+  });
+
+  it("splits a heading that is longer than a chunk", () => {
+    const longHeading = { ...heading("A".repeat(2500), 1) };
+    const chunks = chunkParsedDocument(documentOf([longHeading, heading("Next", 1)]));
+    expect(chunks.every((chunk) => chunk.content.length <= MAX_CHUNK_CHARACTERS)).toBe(true);
+  });
+
+  it("keeps a heading whose table has no data rows", () => {
+    const table: ParsedBlock = {
+      ...paragraph("x"),
+      kind: "table",
+      text: "x",
+      tableRows: [["Item", "Notes"]],
+    };
+    const chunks = chunkParsedDocument(documentOf([heading("Refunds", 1), table]));
+    expect(chunks.map((chunk) => chunk.content)).toEqual(["Refunds"]);
+  });
 });
