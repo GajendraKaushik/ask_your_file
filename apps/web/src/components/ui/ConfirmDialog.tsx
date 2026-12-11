@@ -1,25 +1,29 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Button } from "../../components/ui/Button";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Button } from "./Button";
 
-interface DeleteDocumentDialogProps {
-  title: string;
-  isDeleting: boolean;
+interface ConfirmDialogProps {
+  heading: string;
+  description: ReactNode;
+  confirmLabel: string;
+  isBusy: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * Asks before deleting. Focus starts on Cancel so Enter never deletes by accident, Tab stays inside
- * the dialog, and focus returns to the control that opened it when the dialog closes.
+ * Asks before a destructive action. Focus starts on Cancel so Enter never confirms by accident, Tab
+ * stays inside the dialog, and focus returns to the control that opened it when the dialog closes.
  */
-export function DeleteDocumentDialog({
-  title,
-  isDeleting,
+export function ConfirmDialog({
+  heading,
+  description,
+  confirmLabel,
+  isBusy,
   onConfirm,
   onCancel,
-}: DeleteDocumentDialogProps) {
+}: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -33,12 +37,12 @@ export function DeleteDocumentDialog({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isDeleting) onCancel();
+      if (event.key === "Escape" && !isBusy) onCancel();
       if (event.key === "Tab") keepFocusInside(event, dialogRef.current);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isDeleting, onCancel]);
+  }, [isBusy, onCancel]);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4">
@@ -46,28 +50,27 @@ export function DeleteDocumentDialog({
         ref={dialogRef}
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="delete-title"
-        aria-describedby="delete-body"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-body"
         className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
       >
-        <h2 id="delete-title" className="text-lg font-semibold text-slate-900">
-          Delete this document?
+        <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">
+          {heading}
         </h2>
-        <p id="delete-body" className="mt-2 text-sm text-slate-600">
-          “{title}” and all its versions will be removed. Answers that cited it will be marked as
-          deleted sources.
-        </p>
+        <div id="confirm-body" className="mt-2 text-sm text-slate-600">
+          {description}
+        </div>
         <div className="mt-5 flex justify-end gap-2">
-          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={isDeleting}>
+          <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={isBusy}>
             Cancel
           </Button>
           <Button
             variant="primary"
             className="bg-red-600 hover:bg-red-700"
             onClick={onConfirm}
-            isLoading={isDeleting}
+            isLoading={isBusy}
           >
-            Delete document
+            {confirmLabel}
           </Button>
         </div>
       </div>

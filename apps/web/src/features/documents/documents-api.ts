@@ -7,6 +7,7 @@ import {
 import { ApiRequestError, ApiUnreachableError, codeFromErrorBody } from "../../lib/api/api-error";
 import { apiRequest } from "../../lib/api/api-request";
 import { sendWithSession } from "../../lib/api/send-with-session";
+import { throwIfResponseFailed } from "../../lib/api/throw-if-response-failed";
 import { publicEnv } from "../../lib/public-env";
 
 /** Long enough for a 20 MB file on a slow connection; a stalled upload is reported instead of hanging. */
@@ -14,13 +15,13 @@ const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
 export async function listDocuments(): Promise<DocumentSummary[]> {
   const response = await apiRequest("/documents");
-  await throwIfNotOk(response);
+  await throwIfResponseFailed(response);
   return documentListResponseSchema.parse(await response.json()).documents;
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
   const response = await apiRequest(`/documents/${documentId}`, { method: "DELETE" });
-  await throwIfNotOk(response);
+  await throwIfResponseFailed(response);
 }
 
 interface UploadOptions {
@@ -81,10 +82,4 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-async function throwIfNotOk(response: Response): Promise<void> {
-  if (response.ok) return;
-  const body: unknown = await response.json().catch(() => undefined);
-  throw new ApiRequestError(codeFromErrorBody(body), response.status);
 }

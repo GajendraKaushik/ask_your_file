@@ -7,7 +7,7 @@ import { useToasts } from "../../components/ui/use-toasts";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
 import { redirectToSignIn } from "../../lib/api/api-request";
 import { deleteDocument, uploadDocument } from "./documents-api";
-import { DeleteDocumentDialog } from "./DeleteDocumentDialog";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { DocumentDrawer } from "./DocumentDrawer";
 import { DocumentList } from "./DocumentList";
 import { findUploadProblem } from "./validate-upload-file";
@@ -129,9 +129,11 @@ export function DocumentsWorkspace() {
         )}
       </div>
       {pendingDelete && (
-        <DeleteDocumentDialog
-          title={pendingDelete.title}
-          isDeleting={isDeleting}
+        <ConfirmDialog
+          heading="Delete this document?"
+          description={`“${pendingDelete.title}” and all its versions will be removed. Answers that cited it will be marked as deleted sources.`}
+          confirmLabel="Delete document"
+          isBusy={isDeleting}
           onConfirm={() => void confirmDelete()}
           onCancel={() => setPendingDelete(null)}
         />
