@@ -30,6 +30,7 @@ const CLAIM = { versionId: JOB.versionId, userId: JOB.userId, attempt: JOB.attem
 const PARSED_WITH_TEXT: ParsedDocument = {
   pageCount: 1,
   scannedPageNumbers: [],
+  hiddenTextRuns: [],
   blocks: [
     {
       kind: "paragraph",
@@ -78,6 +79,19 @@ describe("runIngestionPipeline", () => {
       vi.mocked(indexing.activateDocumentVersion).mock.invocationCallOrder[0] ?? 0;
     expect(discardedAt).toBeLessThan(savedAt);
     expect(savedAt).toBeLessThan(activatedAt);
+  });
+
+  it("stores the trust report of the attempt before activating the version", async () => {
+    await runIngestionPipeline(JOB, dependencies());
+    expect(indexing.saveVersionTrustReport).toHaveBeenCalledWith(
+      db,
+      CLAIM,
+      expect.objectContaining({ hiddenTextCount: 0, instructionLikeCount: 0 }),
+    );
+    const reportedAt = vi.mocked(indexing.saveVersionTrustReport).mock.invocationCallOrder[0] ?? 0;
+    const activatedAt =
+      vi.mocked(indexing.activateDocumentVersion).mock.invocationCallOrder[0] ?? 0;
+    expect(reportedAt).toBeLessThan(activatedAt);
   });
 
   it("stops quietly when the claim is taken over while saving, and does not activate", async () => {

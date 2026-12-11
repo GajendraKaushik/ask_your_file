@@ -6,9 +6,11 @@ import {
   discardVersionChunks,
   findVersionStatus,
   saveVersionChunks,
+  saveVersionTrustReport,
   type VersionClaim,
 } from "../indexing/version-indexing.repository.js";
 import { markJobProgress, type ClaimedIngestionJob } from "../queue/ingestion-queue.repository.js";
+import { scanDocumentTrust } from "../stages/trust-scan/scan-document-trust.js";
 import { chunkParsedDocument } from "../stages/chunk/chunk-parsed-document.js";
 import { embedPassages, type PassageEmbedder } from "../stages/embed/embed-passages.js";
 import { passageTextForEmbedding } from "../stages/embed/passage-text-for-embedding.js";
@@ -43,7 +45,8 @@ async function indexJobVersion(
   const parsed = await parseDocumentFile(job.mimeType, fileBytes);
   await markJobProgress(db, job, PROGRESS_AFTER_PARSE);
 
-  const chunks = chunkParsedDocument(parsed);
+  const { document: scanned, report } = scanDocumentTrust(parsed);
+  const chunks = chunkParsedDocument(scanned);
   if (chunks.length === 0) throw new IngestionError("DOCUMENT_HAS_NO_TEXT", true);
   const vectors = await embedPassages(chunks.map(passageTextForEmbedding), embedder, () =>
     markJobProgress(db, job, PROGRESS_AFTER_PARSE),
@@ -51,6 +54,7 @@ async function indexJobVersion(
 
   await discardVersionChunks(db, claim);
   await saveVersionChunks(db, claim, buildChunkRows(chunks, vectors));
+  await saveVersionTrustReport(db, claim, report);
   await markJobProgress(db, job, PROGRESS_BEFORE_ACTIVATION);
   await activateDocumentVersion(db, claim);
 }
