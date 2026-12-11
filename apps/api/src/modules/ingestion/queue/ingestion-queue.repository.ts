@@ -1,7 +1,7 @@
 import { SUPPORTED_MIME_TYPES, type ErrorCode, type SupportedMimeType } from "@cwyd/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ClaimLostError } from "../claim-lost-error.js";
-import { throwIfDatabaseFailed } from "../throw-if-database-failed.js";
+import { throwIfDatabaseFailed } from "../../../core/supabase/throw-if-database-failed.js";
 
 export interface ClaimedIngestionJob {
   jobId: string;

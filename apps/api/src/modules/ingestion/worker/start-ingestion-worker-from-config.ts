@@ -1,8 +1,8 @@
 import type { Logger } from "pino";
 import type { AppConfig } from "../../../core/config/load-config.js";
 import { createServiceDbClient } from "../../../core/supabase/create-service-db-client.js";
-import { createLazyPassageEmbedder } from "../stages/embed/create-lazy-passage-embedder.js";
-import { loadTransformersExtractor } from "../stages/embed/load-transformers-extractor.js";
+import { createEmbeddingModel } from "../../../core/models/embedding-model.js";
+import { toIngestionEmbedder } from "../stages/embed/to-ingestion-embedder.js";
 import { startIngestionWorker, type RunningIngestionWorker } from "./start-ingestion-worker.js";
 import { runIngestionPipeline } from "./run-ingestion-pipeline.js";
 
@@ -19,7 +19,7 @@ export function startIngestionWorkerFromConfig(
     supabaseUrl: config.SUPABASE_URL,
     supabaseSecretKey: config.SUPABASE_SECRET_KEY,
   });
-  const embedder = createLazyPassageEmbedder(loadTransformersExtractor);
+  const embedder = toIngestionEmbedder(createEmbeddingModel());
   return startIngestionWorker({
     db,
     logger,
