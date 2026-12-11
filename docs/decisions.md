@@ -73,3 +73,26 @@ The same applies to creating and deleting documents: users may only rename them 
 **Why:** quotas, duplicate detection and versioning happen atomically in the database, the storage bucket can't be used to bypass them, and the worker never sees a job whose file isn't there yet.
 
 **Trade-off:** a crash between storing and releasing leaves a job waiting until the worker's recovery pass picks it up.
+
+---
+
+## D-008 · Known limits of the PDF text layer reader (CWYD-009)
+
+**Decision:** two parser behaviours are accepted rather than fixed:
+
+- a hyphen at a line break is always removed when a lower-case word follows, so a compound word broken at its own hyphen ("state-" / "owned") becomes "stateowned";
+- superscript footnote markers stay attached to the word before them ("students1").
+
+**Why:** telling a line-break hyphen from a compound hyphen needs a dictionary, and separating superscripts needs heuristics that break small caps and inline maths. Neither appears in the task's acceptance criteria.
+
+**Trade-off:** a quote copied from the original PDF across such a line may not match exactly; the answer's quote check compares against the stored chunk text, so citations stay verifiable.
+
+---
+
+## D-009 · Header and footer removal needs three pages; header-less list tables stay text (CWYD-009)
+
+**Decision:** running headers and footers are only detected when a document has at least three pages, and a block whose first column is only list markers ("1.", "a)", "•") is read as a list, not a table, even when it has no header row.
+
+**Why:** a line repeated on one or two pages is not evidence of a running head, and removing it would drop real content such as a "Page 1 of 2" line that a user might quote. Treating a list as a table keeps numbered steps readable as text.
+
+**Trade-off:** on documents of one or two pages a footer such as "Page 1 of 2" is kept in the text; a data table whose first column is numbered and which has no header label is read as text.
