@@ -169,3 +169,29 @@ export async function deleteDocumentRow(db: SupabaseClient, documentId: string):
   const { error } = await db.rpc("delete_owned_document", { p_document_id: documentId });
   if (error) throw toAppErrorFromDatabase(error);
 }
+
+interface StoredVersion {
+  storagePath: string;
+  mimeType: SupportedMimeType;
+}
+
+/** The active version by default, or the version with the given number. Row-level security scopes it to the caller. */
+export async function findStoredVersion(
+  db: SupabaseClient,
+  documentId: string,
+  versionNumber: number | undefined,
+): Promise<StoredVersion | null> {
+  const base = db
+    .from("document_versions")
+    .select("storage_path, mime_type")
+    .eq("document_id", documentId);
+  const { data, error } = await (
+    versionNumber === undefined
+      ? base.eq("is_active", true)
+      : base.eq("version_number", versionNumber)
+  ).maybeSingle();
+  if (error) throw toAppErrorFromDatabase(error);
+  return data
+    ? { storagePath: data.storage_path, mimeType: data.mime_type as SupportedMimeType }
+    : null;
+}

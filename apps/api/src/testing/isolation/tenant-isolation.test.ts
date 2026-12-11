@@ -373,4 +373,19 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       .send({ title: "   " });
     expect(emptyRename.status).toBe(400);
   });
+
+  it("gives a short-lived file link only to the owner; user B gets 404 for user A's file", async () => {
+    const intruderResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}/file-url`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`);
+    expect(intruderResponse.status).toBe(404);
+    expect(intruderResponse.body.code).toBe("DOCUMENT_NOT_FOUND");
+
+    const ownResponse = await request(buildRealApp())
+      .get(`/documents/${fixture.tenantA.documentId}/file-url`)
+      .set("Authorization", `Bearer ${fixture.tenantA.accessToken}`);
+    expect(ownResponse.status).toBe(200);
+    expect(ownResponse.body.expiresInSeconds).toBe(60);
+    expect(ownResponse.body.url).toMatch(/token=/);
+  });
 });

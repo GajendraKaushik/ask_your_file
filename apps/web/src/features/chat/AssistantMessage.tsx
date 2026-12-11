@@ -1,4 +1,4 @@
-import type { AnswerResult } from "@cwyd/shared";
+import type { AnswerResult, VerifiedClaim } from "@cwyd/shared";
 import { Button } from "../../components/ui/Button";
 import { AnswerStateBanner } from "./AnswerStateBanner";
 import { CitationChip } from "./CitationChip";
@@ -19,6 +19,8 @@ interface AssistantMessageProps {
   /** Null while the document list is still loading, so no citation is called deleted by mistake. */
   knownDocumentIds: Set<string> | null;
   onRetry: (() => void) | null;
+  /** Null when citations cannot be opened, as while a reply is still streaming. */
+  onOpenSource: ((claim: VerifiedClaim) => void) | null;
 }
 
 export function AssistantMessage({
@@ -28,6 +30,7 @@ export function AssistantMessage({
   errorMessage,
   knownDocumentIds,
   onRetry,
+  onOpenSource,
 }: AssistantMessageProps) {
   const hasContent = text !== null || answer !== null;
   return (
@@ -51,6 +54,7 @@ export function AssistantMessage({
                   <CitationChip
                     source={claim}
                     isDeleted={knownDocumentIds !== null && !knownDocumentIds.has(claim.documentId)}
+                    onOpen={onOpenSource ? () => onOpenSource(claim) : null}
                   />
                 </li>
               ))}

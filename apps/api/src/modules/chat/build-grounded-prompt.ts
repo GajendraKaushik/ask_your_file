@@ -1,3 +1,4 @@
+import type { SourceSpan } from "../ingestion/parsed-document.js";
 import { randomBytes } from "node:crypto";
 
 export interface CitablePassage {
@@ -7,6 +8,7 @@ export interface CitablePassage {
   versionNumber: number;
   pageNumber: number;
   content: string;
+  spans: SourceSpan[];
 }
 
 const CANARY_BYTES = 12;

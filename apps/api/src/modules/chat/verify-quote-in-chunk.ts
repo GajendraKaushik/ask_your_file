@@ -26,14 +26,66 @@ const NEGATION_TOKENS = new Set([
   "nobody",
 ]);
 
-/** Case, Unicode form, punctuation and spacing are ignored, so "Clause 14.2(b)" matches "clause 14 2 b". */
-function normaliseForComparison(text: string): string {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\p{P}\p{S}]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+export interface QuoteRange {
+  charStart: number;
+  charEnd: number;
+}
+
+/**
+ * Case, Unicode form, punctuation and spacing are ignored, so "Clause 14.2(b)" matches "clause 14 2 b".
+ * Quotes and chunks go through the same rules, so a match in one is a match in the other.
+ */
+export function normaliseForComparison(text: string): string {
+  return normaliseWithRawOffsets(text).text;
+}
+
+/** Every exact, whole-word occurrence of the quote in the raw chunk text. Empty when it only matches fuzzily. */
+export function locateQuoteRanges(quote: string, chunkContent: string): QuoteRange[] {
+  const needle = normaliseForComparison(quote);
+  if (needle.length === 0) return [];
+  const normalised = normaliseWithRawOffsets(chunkContent);
+  const padded = ` ${normalised.text} `;
+  const pattern = ` ${needle} `;
+  const ranges: QuoteRange[] = [];
+  for (let at = padded.indexOf(pattern); at >= 0; at = padded.indexOf(pattern, at + 1)) {
+    const textEnd = at + needle.length;
+    ranges.push({
+      charStart: normalised.rawStarts[at] ?? 0,
+      charEnd: normalised.rawEnds[textEnd - 1] ?? 0,
+    });
+  }
+  return ranges;
+}
+
+interface NormalisedWithOffsets {
+  text: string;
+  rawStarts: number[];
+  rawEnds: number[];
+}
+
+/** The comparison rules, one character at a time, recording where each kept character came from. */
+function normaliseWithRawOffsets(raw: string): NormalisedWithOffsets {
+  const result: NormalisedWithOffsets = { text: "", rawStarts: [], rawEnds: [] };
+  let lastWasSpace = true;
+  let rawIndex = 0;
+  for (const char of raw) {
+    const rawEnd = rawIndex + char.length;
+    for (const piece of char.normalize("NFKC").toLowerCase()) {
+      const isSeparator = /[\p{P}\p{S}\s]/u.test(piece);
+      if (isSeparator && lastWasSpace) continue;
+      result.text += isSeparator ? " " : piece;
+      result.rawStarts.push(rawIndex);
+      result.rawEnds.push(rawEnd);
+      lastWasSpace = isSeparator;
+    }
+    rawIndex = rawEnd;
+  }
+  if (result.text.endsWith(" ")) {
+    result.text = result.text.slice(0, -1);
+    result.rawStarts.pop();
+    result.rawEnds.pop();
+  }
+  return result;
 }
 
 /** True only when the quote appears in the chunk, as whole words, or with close similarity and the same figures and negations. */

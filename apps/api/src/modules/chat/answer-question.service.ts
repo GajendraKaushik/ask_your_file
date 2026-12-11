@@ -200,6 +200,7 @@ function toCitablePassage(passage: RetrievedPassage, label: VersionLabel): Citab
     versionNumber: label.versionNumber,
     pageNumber: passage.pageStart,
     content: passage.content,
+    spans: passage.spans,
   };
 }
 

@@ -1,4 +1,9 @@
-import type { DocumentSummary, UploadDocumentResponse } from "@cwyd/shared";
+import {
+  DOCUMENTS_BUCKET,
+  type DocumentFileUrlResponse,
+  type DocumentSummary,
+  type UploadDocumentResponse,
+} from "@cwyd/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "../../core/errors/app-error.js";
 import { computeSha256 } from "./compute-sha256.js";
@@ -6,6 +11,7 @@ import {
   cancelDocumentUpload,
   deleteDocumentRow,
   findDocumentRow,
+  findStoredVersion,
   listDocumentRows,
   listVersionStoragePaths,
   markDocumentUploadComplete,
@@ -105,4 +111,30 @@ export async function deleteDocument(db: SupabaseClient, documentId: string): Pr
   await getDocument(db, documentId);
   await removeDocumentFiles(db, await listVersionStoragePaths(db, documentId));
   await deleteDocumentRow(db, documentId);
+}
+
+/** Short enough that a copied link is useless soon after it was shown. */
+const FILE_URL_LIFETIME_SECONDS = 60;
+
+/** A link to the stored file, made with the caller's own access, so storage policy decides who gets one. */
+export async function getDocumentFileUrl(
+  db: SupabaseClient,
+  documentId: string,
+  versionNumber: number | undefined,
+): Promise<DocumentFileUrlResponse> {
+  const stored = await findStoredVersion(db, documentId, versionNumber);
+  if (!stored) throw new AppError("DOCUMENT_NOT_FOUND");
+  const { data, error } = await db.storage
+    .from(DOCUMENTS_BUCKET)
+    .createSignedUrl(stored.storagePath, FILE_URL_LIFETIME_SECONDS);
+  if (error || !data) {
+    throw new AppError("INTERNAL_ERROR", {
+      internalDetail: `storage: ${error?.message ?? "no url"}`,
+    });
+  }
+  return {
+    url: data.signedUrl,
+    mimeType: stored.mimeType,
+    expiresInSeconds: FILE_URL_LIFETIME_SECONDS,
+  };
 }

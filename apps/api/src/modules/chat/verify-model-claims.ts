@@ -1,6 +1,7 @@
 import type { VerifiedClaim } from "@cwyd/shared";
 import type { CitablePassage } from "./build-grounded-prompt.js";
 import type { ModelClaim } from "./parse-model-answer.js";
+import { mapQuoteToSource } from "./map-quote-to-source.js";
 import { verifyQuoteInChunk } from "./verify-quote-in-chunk.js";
 
 interface ClaimVerification {
@@ -31,6 +32,7 @@ export function verifyModelClaims(
 }
 
 function toVerifiedClaim(claim: ModelClaim, passage: CitablePassage): VerifiedClaim {
+  const source = mapQuoteToSource(claim.quote, passage.content, passage.spans);
   return {
     text: claim.text,
     quote: claim.quote,
@@ -38,7 +40,7 @@ function toVerifiedClaim(claim: ModelClaim, passage: CitablePassage): VerifiedCl
     documentId: passage.documentId,
     documentTitle: passage.documentTitle,
     versionNumber: passage.versionNumber,
-    pageNumber: passage.pageNumber,
-    highlightBoxes: [],
+    pageNumber: source.pageNumber ?? passage.pageNumber,
+    highlightBoxes: source.highlightBoxes,
   };
 }
