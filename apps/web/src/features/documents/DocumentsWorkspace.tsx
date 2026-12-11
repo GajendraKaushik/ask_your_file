@@ -3,7 +3,7 @@
 import type { DocumentSummary } from "@cwyd/shared";
 import Link from "next/link";
 import { useState } from "react";
-import { ChatIcon } from "../../components/ui/AppIcons";
+import { ChatIcon, RefreshIcon } from "../../components/ui/AppIcons";
 import { Toaster } from "../../components/ui/Toaster";
 import { useToasts } from "../../components/ui/use-toasts";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
@@ -32,9 +32,19 @@ export function DocumentsWorkspace() {
   const [pendingDelete, setPendingDelete] = useState<DocumentSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isDeciding, setIsDeciding] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const selected = documents?.find((document) => document.id === selectedId) ?? null;
   const isUploading = uploadProgress !== null;
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
 
   async function handleFile(file: File, replaceDocumentId?: string) {
     const problem = findUploadProblem(file);
@@ -124,9 +134,11 @@ export function DocumentsWorkspace() {
         <div className="flex justify-center">
           <button
             type="button"
-            onClick={() => void refresh()}
-            className="text-sm font-medium text-brand-700 underline"
+            onClick={() => void handleRefresh()}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:opacity-60"
           >
+            <RefreshIcon className={isRefreshing ? "animate-spin" : undefined} />
             Refresh list
           </button>
         </div>
