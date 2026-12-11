@@ -1,7 +1,8 @@
 import type { ParsedBlock, SourceSpan } from "../../parsed-document.js";
+import { computeLineRanges } from "../../line-ranges.js";
 import { detectTableRegions, type TableRegion } from "./detect-table-regions.js";
 import type { PdfPageLines, TextLine } from "./pdf-text-types.js";
-import { renderTableAsMarkdown } from "./render-table-as-markdown.js";
+import { renderTableAsMarkdown } from "../../render-table-as-markdown.js";
 
 /** A vertical gap larger than this many font sizes starts a new paragraph. */
 const PARAGRAPH_BREAK_GAP = 0.8;
@@ -63,17 +64,11 @@ function continuesOnNextPage(paragraph: ParsedBlock, line: TextLine): boolean {
 
 function createTableBlock(region: TableRegion, page: PdfPageLines): ParsedBlock {
   const text = renderTableAsMarkdown(region.rows);
-  const markdownLines = text.split("\n");
+  const lineRanges = computeLineRanges(text);
   const rowLines = page.lines.slice(region.firstLineIndex, region.firstLineIndex + region.lineCount);
-  let offset = 0;
-  const lineOffsets = markdownLines.map((markdownLine) => {
-    const start = offset;
-    offset += markdownLine.length + 1;
-    return { start, end: start + markdownLine.length };
-  });
   const spans = rowLines.map((line, rowIndex) => {
     const markdownLineIndex = rowIndex === 0 ? 0 : rowIndex + MARKDOWN_SEPARATOR_LINES;
-    const range = lineOffsets[markdownLineIndex] ?? { start: 0, end: text.length };
+    const range = lineRanges[markdownLineIndex] ?? { start: 0, end: text.length };
     return toSourceSpan(line, page, range.start, range.end);
   });
   return {
