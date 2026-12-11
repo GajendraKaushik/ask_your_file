@@ -9,6 +9,9 @@ import { apiRequest } from "../../lib/api/api-request";
 import { sendWithSession } from "../../lib/api/send-with-session";
 import { publicEnv } from "../../lib/public-env";
 
+/** Long enough for a 20 MB file on a slow connection; a stalled upload is reported instead of hanging. */
+const UPLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+
 export async function listDocuments(): Promise<DocumentSummary[]> {
   const response = await apiRequest("/documents");
   await throwIfNotOk(response);
@@ -54,17 +57,20 @@ function postWithProgress(
   form: FormData,
   token: string,
   onProgress: (percent: number) => void,
-) {
+): Promise<PostResult> {
+  onProgress(0);
   return new Promise<PostResult>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `${publicEnv.apiUrl}${path}`);
     request.setRequestHeader("authorization", `Bearer ${token}`);
+    request.timeout = UPLOAD_TIMEOUT_MS;
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100));
     };
     request.onload = () =>
       resolve({ status: request.status, body: parseJson(request.responseText) });
     request.onerror = () => reject(new ApiUnreachableError());
+    request.ontimeout = () => reject(new ApiUnreachableError());
     request.send(form);
   });
 }
