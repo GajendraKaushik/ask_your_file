@@ -3,7 +3,7 @@
 import type { DocumentSummary } from "@cwyd/shared";
 import Link from "next/link";
 import { useState } from "react";
-import { ChatIcon } from "../../components/ui/NavIcons";
+import { ChatIcon } from "../../components/ui/AppIcons";
 import { Toaster } from "../../components/ui/Toaster";
 import { useToasts } from "../../components/ui/use-toasts";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
