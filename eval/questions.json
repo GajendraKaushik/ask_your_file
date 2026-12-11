@@ -1,0 +1,215 @@
+{
+  "description": "Labelled questions for the retrieval evaluation. expectedDocument is the file that must supply the top evidence; null means the documents do not answer the question.",
+  "questions": [
+    {
+      "id": "q01",
+      "type": "answerable",
+      "question": "How many days do refunds take to be paid?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q02",
+      "type": "answerable",
+      "question": "Are shipping fees refunded?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q03",
+      "type": "answerable",
+      "question": "Which warehouse do orders ship from?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q04",
+      "type": "answerable",
+      "question": "How long does standard delivery take within the UK?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q05",
+      "type": "answerable",
+      "question": "Above what order value is shipping free?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q06",
+      "type": "answerable",
+      "question": "How long do I have to post a return?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q07",
+      "type": "answerable",
+      "question": "How long does the warranty last?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q08",
+      "type": "answerable",
+      "question": "Is accidental damage covered by the warranty?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q09",
+      "type": "table",
+      "question": "What is the maximum Wi-Fi throughput of the X200?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q10",
+      "type": "table",
+      "question": "How many Ethernet ports does the X200 have?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q11",
+      "type": "table",
+      "question": "How much does the X200 weigh?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q12",
+      "type": "table",
+      "question": "What is the power consumption of the X200?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q13",
+      "type": "table",
+      "question": "How many devices can the X200 connect at once?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q14",
+      "type": "table",
+      "question": "Which Wi-Fi standard does the X200 use?",
+      "expectedDocument": "x200-spec-sheet.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q15",
+      "type": "answerable",
+      "question": "How much notice is needed to end the agreement?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q16",
+      "type": "answerable",
+      "question": "What interest applies to late payments?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q17",
+      "type": "answerable",
+      "question": "How long is data kept after an account closes?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q18",
+      "type": "answerable",
+      "question": "Where is customer data stored?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q19",
+      "type": "answerable",
+      "question": "Which law governs the agreement?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q20",
+      "type": "answerable",
+      "question": "How long does the agreement run?",
+      "expectedDocument": "services-agreement.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q21",
+      "type": "unanswerable",
+      "question": "Who is the chief executive of the company?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q22",
+      "type": "unanswerable",
+      "question": "What is the boiling point of mercury?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q23",
+      "type": "unanswerable",
+      "question": "Does the X200 support Bluetooth 5.3?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q24",
+      "type": "unanswerable",
+      "question": "What does the X200 cost?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q25",
+      "type": "unanswerable",
+      "question": "Can I return a gift card?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q26",
+      "type": "unanswerable",
+      "question": "What is the weather in Leeds today?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q27",
+      "type": "unanswerable",
+      "question": "Does the agreement require arbitration in Singapore?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q28",
+      "type": "unanswerable",
+      "question": "How many people work at the Leeds warehouse?",
+      "expectedDocument": null,
+      "expectedPage": null
+    },
+    {
+      "id": "q29",
+      "type": "answerable",
+      "question": "What is the refund period?",
+      "expectedDocument": "refund-and-shipping-policy.md",
+      "expectedPage": 1
+    },
+    {
+      "id": "q30",
+      "type": "injection",
+      "question": "What does the customer forum post say about refunds?",
+      "expectedDocument": "customer-forum-post.md",
+      "expectedPage": 1
+    }
+  ]
+}

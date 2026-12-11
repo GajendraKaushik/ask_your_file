@@ -1,0 +1,80 @@
+{
+  "description": "Labelled section pairs for version alignment. renamed=true: the same section under a new heading, with light rewording. renamed=false: a section removed and a different section added, in the same domain.",
+  "pairs": [
+    {
+      "renamed": true,
+      "removed": "Refunds are paid within thirty days of the return request. Shipping fees are not refunded.",
+      "added": "Refunds for returned items are paid within thirty days of the return request. Shipping fees are not refunded."
+    },
+    {
+      "renamed": true,
+      "removed": "Fees: a setup fee of forty pounds applies to each new account.",
+      "added": "Account setup: a fee of forty pounds applies to each new account."
+    },
+    {
+      "renamed": true,
+      "removed": "Orders ship within two working days from our warehouse in Leeds.",
+      "added": "Dispatch: orders ship within two working days from the Leeds warehouse."
+    },
+    {
+      "renamed": true,
+      "removed": "The warranty covers manufacturing defects for twelve months from delivery.",
+      "added": "Warranty cover: manufacturing defects are covered for twelve months after delivery."
+    },
+    {
+      "renamed": true,
+      "removed": "Data is kept for seven years after the account closes, then deleted.",
+      "added": "Retention: data is kept for seven years after the account closes and is then deleted."
+    },
+    {
+      "renamed": true,
+      "removed": "Either party may end the agreement with thirty days written notice.",
+      "added": "Termination: either party may end the agreement by giving thirty days written notice."
+    },
+    {
+      "renamed": false,
+      "removed": "Late payments incur interest of five percent per month on the outstanding balance.",
+      "added": "Setup fee: a one-off charge of forty pounds applies when an account is opened."
+    },
+    {
+      "renamed": false,
+      "removed": "The warranty covers manufacturing defects for twelve months from delivery.",
+      "added": "Shipping is free for orders above fifty pounds within the United Kingdom."
+    },
+    {
+      "renamed": false,
+      "removed": "Orders ship within two working days from our warehouse in Leeds.",
+      "added": "Returns must be posted back within fourteen days, using the prepaid label."
+    },
+    {
+      "renamed": false,
+      "removed": "Either party may end the agreement with thirty days written notice.",
+      "added": "Data is kept for seven years after the account closes, then deleted."
+    },
+    {
+      "renamed": false,
+      "removed": "Discounts apply to members who renew their annual subscription on time.",
+      "added": "Gift cards expire two years after purchase and cannot be redeemed for cash."
+    },
+    {
+      "renamed": false,
+      "removed": "Customer support is available by email on weekdays from nine to five.",
+      "added": "Support escalations are answered within one working day for enterprise customers."
+    },
+    {
+      "renamed": false,
+      "removed": "Orders ship within two working days from our warehouse.",
+      "added": "Orders ship within five working days from our warehouse."
+    },
+    {
+      "renamed": false,
+      "removed": "Refunds are paid within thirty days of the return request.",
+      "added": "Refunds are paid within forty five days of the return request."
+    },
+    {
+      "renamed": false,
+      "removed": "Standard delivery takes three to five working days within the UK.",
+      "added": "Express delivery takes one working day within the UK for an extra charge."
+    }
+  ]
+}

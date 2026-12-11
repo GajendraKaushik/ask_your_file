@@ -36,3 +36,6 @@ npm-debug.log*
 # Supabase CLI local state
 supabase/.branches/
 supabase/.temp/
+
+# Personal documents for local-only evaluation runs; never committed
+eval/local/

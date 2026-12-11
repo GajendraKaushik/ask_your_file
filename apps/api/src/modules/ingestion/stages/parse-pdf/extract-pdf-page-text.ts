@@ -75,10 +75,13 @@ function toPdfReadError(error: unknown): IngestionError {
   return new IngestionError(code, true, { cause: error, internalDetail: name || "unknown" });
 }
 
-/** Reads each page's text items. The caller's bytes are copied, because pdf.js takes ownership. */
+/**
+ * Reads each page's text items. The caller's bytes are copied into a plain Uint8Array, because pdf.js takes
+ * ownership and rejects a Node Buffer, whose slice() returns another Buffer.
+ */
 export async function extractPdfPageText(pdfBytes: Uint8Array): Promise<PdfPageText[]> {
   const loadingTask = getDocument({
-    data: pdfBytes.slice(),
+    data: new Uint8Array(pdfBytes),
     cMapUrl: PDFJS_CMAP_DIRECTORY,
     cMapPacked: true,
     disableFontFace: true,
