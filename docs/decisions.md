@@ -162,3 +162,15 @@ The embedding and reranking models load on first use through `core/models`, with
 **Why:** a fixed order with a single timeout is simple to reason about on free tiers. Falling back after the first streamed chunk would show the user two different answers, so the stream either completes on one provider or fails.
 
 **Trade-off:** a healthy answer that takes longer than 20 s is cut off, and nothing is retried after the first chunk. Free-tier answers are short, so the limit is generous. If the evaluation shows long answers being cut off, the timeout becomes an idle timeout between chunks instead; that change is a config and small code change, not a design change.
+
+## D-017 · Answers are assembled only from verified quotes, with deterministic steps around the model (CWYD-016)
+
+**Decision:** a question is first classified as greeting, help or document question by pattern. Greetings and help are answered from fixed text with no retrieval and no model call. A document question is searched (CWYD-014), then sent to the model with the passages wrapped in `<doc>` delimiters and a canary token in the rules. Every claim must name a passage that was given to the model and carry a quote that is found in that passage: exact after normalisation, or at least 0.9 similar, with every number in the quote present exactly. Claims that fail are dropped. The answer state comes from the surviving claims: none is `not_found`; two documents with the model's conflict flag is `conflicting`; a stated missing aspect is `partial`; otherwise `answered`. A reply that repeats the canary is withheld, and only the chat id is logged. Retrieval with no relevant passage returns `not_found` without calling the model.
+
+**Why:** the model is never trusted to decide what the user sees. A quote that is not in the document cannot pass, so a fabricated citation cannot reach the user. Requiring the numbers to match exactly stops "within 30 days" from passing against "within 14 days", which a similarity score alone would allow.
+
+**Known gaps (recorded, not hidden):**
+- Off-topic questions are not separately detected. They reach retrieval, find nothing relevant, and return `not_found`, which the UI can explain as "outside your documents".
+- A follow-up is rewritten by joining it to the previous question, not by a model. A model rewrite is a later improvement.
+- The `AI_BUSY` retry-after hint is logged and held in the error, but the stream's error event carries only the code. The HTTP response for a busy error before streaming can carry it; the stream cannot without changing the shared error schema.
+- The answer pipeline has no route-level quota yet; CWYD-023 adds it.

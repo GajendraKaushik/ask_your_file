@@ -3,6 +3,10 @@ import { loadConfig } from "./core/config/load-config.js";
 import { createLogger } from "./core/logger/create-logger.js";
 import { createUserScopedDbClientFactory } from "./core/supabase/create-user-scoped-db-client-factory.js";
 import { createSupabaseAccessTokenVerifier } from "./modules/auth/create-supabase-access-token-verifier.js";
+import { createCrossEncoderReranker } from "./core/models/reranking-model.js";
+import { createEmbeddingModel } from "./core/models/embedding-model.js";
+import { createLlmChainFromConfig } from "./modules/llm/create-llm-chain-from-config.js";
+import { createEvidenceRetriever } from "./modules/retrieval/create-evidence-retriever.js";
 import { startIngestionWorkerFromConfig } from "./modules/ingestion/worker/start-ingestion-worker-from-config.js";
 
 const SHUTDOWN_GRACE_PERIOD_MS = 10_000;
@@ -18,6 +22,13 @@ const app = buildApp({
   logger,
   verifyAccessToken: createSupabaseAccessTokenVerifier(supabaseConnection),
   createUserDbClient: createUserScopedDbClientFactory(supabaseConnection),
+  answering: {
+    chain: createLlmChainFromConfig(config),
+    retrieve: createEvidenceRetriever({
+      embedder: createEmbeddingModel(),
+      reranker: createCrossEncoderReranker(),
+    }),
+  },
 });
 
 const ingestionWorker = startIngestionWorkerFromConfig(config, logger);

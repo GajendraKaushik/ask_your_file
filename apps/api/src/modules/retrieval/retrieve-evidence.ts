@@ -15,7 +15,7 @@ import {
 import { isSearchableQuery } from "./searchable-query.js";
 import type { PassageRow, SearchedPassage } from "./search-chunks.repository.js";
 
-interface RetrievedPassage {
+export interface RetrievedPassage {
   chunkId: string;
   documentId: string;
   versionId: string;

@@ -6,6 +6,7 @@ import { createLogger } from "../core/logger/create-logger.js";
 import { AppError } from "../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../core/supabase/create-user-scoped-db-client-factory.js";
 import type { AccessTokenVerifier } from "../modules/auth/verify-access-token.js";
+import { createFallbackLlmChain } from "../modules/llm/create-fallback-llm-chain.js";
 
 export const TEST_WEB_ORIGIN = "http://localhost:3000";
 export const TEST_USER_ID = "6f1c2d3e-4b5a-4c7d-8e9f-0a1b2c3d4e5f";
@@ -45,5 +46,11 @@ export function buildTestApp({ environment = {}, logger }: TestAppOptions = {}) 
     logger: logger ?? createLogger("silent"),
     verifyAccessToken: acceptTestTokenOnly,
     createUserDbClient: refuseDatabaseAccess,
+    answering: {
+      chain: createFallbackLlmChain([]),
+      retrieve: async () => {
+        throw new Error("unit tests have no retrieval; inject a fake for this path");
+      },
+    },
   });
 }
