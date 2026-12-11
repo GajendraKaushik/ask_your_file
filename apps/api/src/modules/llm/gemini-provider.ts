@@ -3,6 +3,7 @@ import { LlmUnavailableError, type LlmProvider, type LlmRequest } from "./llm-pr
 import {
   callProvider,
   parseJsonOrUndefined,
+  readJsonBody,
   streamEventText,
   type ProviderCallContext,
 } from "./provider-call.js";
@@ -48,7 +49,9 @@ export function createGeminiProvider(options: GeminiProviderOptions): LlmProvide
     name: options.name,
     async generateText(request) {
       const response = await send(request, "generateContent");
-      const parsed = geminiChunkSchema.safeParse(await response.json().catch(() => undefined));
+      const parsed = geminiChunkSchema.safeParse(
+        await readJsonBody(context(request.signal), response),
+      );
       if (!parsed.success) throw new LlmUnavailableError(options.name, "malformed_reply");
       return textOf(parsed.data);
     },
@@ -68,7 +71,8 @@ async function* streamGeminiText(
   const body = (await response).body;
   yield* streamEventText(context, body, (data) => {
     const parsed = geminiChunkSchema.safeParse(parseJsonOrUndefined(data));
-    return parsed.success ? textOf(parsed.data) : null;
+    if (!parsed.success) throw new LlmUnavailableError(context.provider, "malformed_reply");
+    return textOf(parsed.data);
   });
 }
 

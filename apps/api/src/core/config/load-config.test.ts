@@ -49,4 +49,14 @@ describe("loadConfig", () => {
     expect(loadWithBadEnvironment).toThrow(/PORT/);
     expect(loadWithBadEnvironment).not.toThrow(/not-a-port/);
   });
+
+  it("treats an empty LLM key as not configured and strips the base url's trailing slash", () => {
+    const config = loadConfig({
+      ...TEST_ENVIRONMENT,
+      GEMINI_API_KEY: "",
+      OPENAI_COMPATIBLE_BASE_URL: "https://api.example.test/v1/",
+    });
+    expect(config.GEMINI_API_KEY).toBeUndefined();
+    expect(config.OPENAI_COMPATIBLE_BASE_URL).toBe("https://api.example.test/v1");
+  });
 });

@@ -109,7 +109,7 @@ describe("createFallbackLlmChain streamText", () => {
     const read = async () => {
       for await (const chunk of chain.streamText(request)) void chunk;
     };
-    await expect(read()).rejects.toBeInstanceOf(LlmUnavailableError);
+    await expect(read()).rejects.toMatchObject({ code: "AI_BUSY" });
   });
 
   it("rethrows a caller abort without trying another provider", async () => {

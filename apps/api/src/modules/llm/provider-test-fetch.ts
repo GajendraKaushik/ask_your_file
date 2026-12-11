@@ -1,4 +1,4 @@
-type FakeReply = Response | Error;
+export type FakeReply = Response | Error;
 
 /** A fetch stand-in that returns the queued replies in order and records each request. */
 export function fakeFetch(replies: FakeReply[]) {

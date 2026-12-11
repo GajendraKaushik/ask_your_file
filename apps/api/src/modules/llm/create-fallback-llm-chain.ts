@@ -1,7 +1,6 @@
-import { AiBusyError } from "./llm-busy-error.js";
+import { AiBusyError, DEFAULT_RETRY_AFTER_SECONDS } from "./llm-busy-error.js";
 import { LlmUnavailableError, type LlmProvider, type LlmRequest } from "./llm-provider.js";
 
-const DEFAULT_RETRY_AFTER_SECONDS = 60;
 /** One repair retry for malformed JSON from the same provider before it is skipped. */
 const MAX_REPAIR_ATTEMPTS = 1;
 
@@ -70,8 +69,9 @@ async function* streamFromFirstAvailable(
       }
       return;
     } catch (error) {
-      if (!(error instanceof LlmUnavailableError) || emitted) throw error;
+      if (!(error instanceof LlmUnavailableError)) throw error;
       failures.push(error);
+      if (emitted) break;
     }
   }
   throw busyError(providers.length, failures);

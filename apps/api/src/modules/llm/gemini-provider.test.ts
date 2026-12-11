@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createGeminiProvider } from "./gemini-provider.js";
 import { LlmUnavailableError } from "./llm-provider.js";
-import { fakeFetch, jsonReply, sseReply } from "./provider-test-fetch.js";
+import { fakeFetch, jsonReply, sseReply, type FakeReply } from "./provider-test-fetch.js";
 
 const geminiBody = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 const request = { system: "system rules", user: "question" };
 
 function providerWith(
-  replies: ConstructorParameters<typeof Object>[0] extends never
-    ? never
-    : Parameters<typeof fakeFetch>[0],
+  replies: ConstructorParameters<typeof Object>[0] extends never ? never : FakeReply[],
 ) {
   const fake = fakeFetch(replies);
   const provider = createGeminiProvider({
@@ -61,5 +59,29 @@ describe("createGeminiProvider", () => {
     const chunks: string[] = [];
     for await (const chunk of provider.streamText(request)) chunks.push(chunk);
     expect(chunks.join("")).toBe("Hello");
+  });
+});
+
+describe("createGeminiProvider request behaviour", () => {
+  it("aborts a request that outlives its timeout", async () => {
+    const provider = createGeminiProvider({
+      name: "gemini-flash",
+      apiKey: "test-key",
+      model: "gemini-test",
+      timeoutMs: 10,
+      fetchImpl: (_url, init) =>
+        new Promise<Response>((_, rejectRequest) => {
+          init?.signal?.addEventListener("abort", () => rejectRequest(init.signal?.reason));
+        }),
+    });
+    await expect(provider.generateText(request)).rejects.toMatchObject({ reason: "timeout" });
+  });
+
+  it("reports a streamed chunk with no candidates as malformed instead of an empty answer", async () => {
+    const { provider } = providerWith([sseReply(['data: {"candidates":[]}\n\n'])]);
+    const read = async () => {
+      for await (const chunk of provider.streamText(request)) void chunk;
+    };
+    await expect(read()).rejects.toMatchObject({ reason: "malformed_reply" });
   });
 });

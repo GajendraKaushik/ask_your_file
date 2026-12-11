@@ -3,6 +3,7 @@ import { LlmUnavailableError, type LlmProvider, type LlmRequest } from "./llm-pr
 import {
   callProvider,
   parseJsonOrUndefined,
+  readJsonBody,
   streamEventText,
   type ProviderCallContext,
 } from "./provider-call.js";
@@ -56,7 +57,7 @@ export function createOpenAiCompatibleProvider(
     name: options.name,
     async generateText(request) {
       const response = await send(request, false);
-      const parsed = replySchema.safeParse(await response.json().catch(() => undefined));
+      const parsed = replySchema.safeParse(await readJsonBody(context(request.signal), response));
       if (!parsed.success) throw new LlmUnavailableError(options.name, "malformed_reply");
       return parsed.data.choices[0]?.message.content ?? "";
     },
@@ -74,6 +75,7 @@ async function* streamChatText(
   yield* streamEventText(context, body, (data) => {
     if (data === DONE_MARKER) return null;
     const parsed = streamChunkSchema.safeParse(parseJsonOrUndefined(data));
-    return parsed.success ? (parsed.data.choices[0]?.delta.content ?? null) : null;
+    if (!parsed.success) throw new LlmUnavailableError(context.provider, "malformed_reply");
+    return parsed.data.choices[0]?.delta.content ?? null;
   });
 }

@@ -1,7 +1,6 @@
-import { LlmUnavailableError } from "./llm-provider.js";
+import { DEFAULT_RETRY_AFTER_SECONDS } from "./llm-busy-error.js";
+import { LlmUnavailableError, type LlmFailureReason } from "./llm-provider.js";
 import { readServerSentEvents } from "./read-server-sent-events.js";
-
-const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
 export interface ProviderCallContext {
   provider: string;
@@ -24,19 +23,35 @@ export async function callProvider(
   context: ProviderCallContext,
   request: ProviderHttpRequest,
 ): Promise<Response> {
-  const timeout = AbortSignal.timeout(context.timeoutMs);
-  const signal = context.signal ? AbortSignal.any([context.signal, timeout]) : timeout;
   let response: Response;
   try {
-    response = await context.fetchImpl(request.url, { ...request.init, signal });
+    response = await context.fetchImpl(request.url, {
+      ...request.init,
+      signal: requestSignal(context),
+    });
   } catch (error) {
-    throw toProviderFailure(context, error);
+    throw toProviderFailure(context, error, "network");
   }
-  if (!response.ok) throw statusFailure(context.provider, response);
+  if (!response.ok) throw await statusFailure(context.provider, response);
   return response;
 }
 
-/** Yields the text of each server-sent event, mapping read failures the same way as a call. */
+/** Reads a JSON reply body; a body that is not JSON is a malformed reply, a timeout is a timeout. */
+export async function readJsonBody(
+  context: ProviderCallContext,
+  response: Response,
+): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch (error) {
+    throw toProviderFailure(context, error, "malformed_reply");
+  }
+}
+
+/**
+ * Yields the text of each server-sent event. The extractor may throw LlmUnavailableError for an
+ * event it cannot use, which ends the stream the same way a failed reply would.
+ */
 export async function* streamEventText(
   context: ProviderCallContext,
   body: ReadableStream<Uint8Array> | null,
@@ -48,11 +63,11 @@ export async function* streamEventText(
       if (text) yield text;
     }
   } catch (error) {
-    throw toProviderFailure(context, error);
+    throw toProviderFailure(context, error, "network");
   }
 }
 
-/** Parses JSON without throwing, so a malformed event is skipped or treated as a malformed reply. */
+/** Parses JSON without throwing; the caller decides whether an unparseable event is an error. */
 export function parseJsonOrUndefined(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -61,15 +76,25 @@ export function parseJsonOrUndefined(text: string): unknown {
   }
 }
 
-function toProviderFailure(context: ProviderCallContext, error: unknown): unknown {
+function requestSignal(context: ProviderCallContext): AbortSignal {
+  const timeout = AbortSignal.timeout(context.timeoutMs);
+  return context.signal ? AbortSignal.any([context.signal, timeout]) : timeout;
+}
+
+function toProviderFailure(
+  context: ProviderCallContext,
+  error: unknown,
+  fallback: LlmFailureReason,
+): unknown {
   if (error instanceof LlmUnavailableError) return error;
   if (context.signal?.aborted) return error;
   const isTimeout =
     error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
-  return new LlmUnavailableError(context.provider, isTimeout ? "timeout" : "network");
+  return new LlmUnavailableError(context.provider, isTimeout ? "timeout" : fallback);
 }
 
-function statusFailure(provider: string, response: Response): LlmUnavailableError {
+async function statusFailure(provider: string, response: Response): Promise<LlmUnavailableError> {
+  await response.body?.cancel().catch(() => undefined);
   if (response.status === 429) {
     return new LlmUnavailableError(provider, "rate_limited", readRetryAfterSeconds(response));
   }
@@ -77,7 +102,14 @@ function statusFailure(provider: string, response: Response): LlmUnavailableErro
   return new LlmUnavailableError(provider, "rejected");
 }
 
+/** Retry-After is either a number of seconds or an HTTP date. */
 function readRetryAfterSeconds(response: Response): number {
-  const seconds = Number(response.headers.get("retry-after"));
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : DEFAULT_RETRY_AFTER_SECONDS;
+  const header = response.headers.get("retry-after");
+  if (!header) return DEFAULT_RETRY_AFTER_SECONDS;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return seconds > 0 ? seconds : DEFAULT_RETRY_AFTER_SECONDS;
+  const secondsUntilDate = Math.ceil((Date.parse(header) - Date.now()) / 1000);
+  return Number.isFinite(secondsUntilDate) && secondsUntilDate > 0
+    ? secondsUntilDate
+    : DEFAULT_RETRY_AFTER_SECONDS;
 }

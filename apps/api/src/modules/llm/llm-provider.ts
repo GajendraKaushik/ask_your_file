@@ -11,7 +11,7 @@ export interface LlmProvider {
   streamText(request: LlmRequest): AsyncIterable<string>;
 }
 
-type LlmFailureReason =
+export type LlmFailureReason =
   "rate_limited" | "timeout" | "server_error" | "network" | "rejected" | "malformed_reply";
 
 /** A provider could not answer this call. The chain moves on to the next provider. */

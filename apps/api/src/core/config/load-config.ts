@@ -35,7 +35,8 @@ const configSchema = z.object({
   GEMINI_FLASH_LITE_MODEL: z.string().min(1).default("gemini-2.5-flash-lite"),
   OPENAI_COMPATIBLE_API_KEY: optionalSecretSchema,
   OPENAI_COMPATIBLE_BASE_URL: z
-    .url({ protocol: /^https?$/ })
+    .url({ protocol: /^https$/ })
+    .transform((value) => value.replace(/\/+$/, ""))
     .default("https://api.groq.com/openai/v1"),
   OPENAI_COMPATIBLE_MODEL: z.string().min(1).default("llama-3.3-70b-versatile"),
   LLM_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
