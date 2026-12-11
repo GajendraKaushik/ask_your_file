@@ -7,6 +7,7 @@ import { redirectToSignIn } from "../../lib/api/api-request";
 import { applyStreamEvent, EMPTY_ANSWER_DRAFT, type AnswerDraft } from "./apply-stream-event";
 import { createChat, deleteChat, listMessages, openAnswerStream, renameChat } from "./chat-api";
 import { readAnswerStream } from "./read-answer-stream";
+import { announceUsageChanged } from "../usage/usage-events";
 
 /** Conversations are titled from the first question, cut to this many characters. */
 const TITLE_FROM_QUESTION_LENGTH = 60;
@@ -159,6 +160,7 @@ export function useChatThread(onChatsChanged: () => void): ChatThreadState {
         if (abortRef.current === controller) abortRef.current = null;
         isStreamingRef.current = false;
         setIsStreaming(false);
+        announceUsageChanged();
       }
     },
     [discardIfEmpty, ensureChatId, loadHistory, onChatsChanged],
