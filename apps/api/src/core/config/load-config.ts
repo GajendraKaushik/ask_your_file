@@ -31,8 +31,8 @@ const configSchema = z.object({
   SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   SUPABASE_SECRET_KEY: z.string().min(1),
   GEMINI_API_KEY: optionalSecretSchema,
-  GEMINI_FLASH_MODEL: z.string().min(1).default("gemini-2.5-flash"),
-  GEMINI_FLASH_LITE_MODEL: z.string().min(1).default("gemini-2.5-flash-lite"),
+  GEMINI_FLASH_MODEL: z.string().min(1).default("gemini-3.5-flash"),
+  GEMINI_FLASH_LITE_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   OPENAI_COMPATIBLE_API_KEY: optionalSecretSchema,
   OPENAI_COMPATIBLE_BASE_URL: z
     .url({ protocol: /^https$/ })
