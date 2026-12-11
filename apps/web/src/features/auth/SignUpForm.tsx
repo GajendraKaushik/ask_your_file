@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Alert } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
@@ -15,6 +16,7 @@ import { useHumanCheck } from "./use-human-check";
 import { useSignUpsPaused } from "./use-signups-paused";
 
 export function SignUpForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [hasTriedSubmitting, setHasTriedSubmitting] = useState(false);
@@ -28,18 +30,23 @@ export function SignUpForm() {
     event.preventDefault();
     setHasTriedSubmitting(true);
     if (passwordProblem || signUpsPaused) return;
-    const isCreated = await submit(() =>
-      getBrowserSupabaseClient().auth.signUp({
+    let hasSession = false;
+    const isCreated = await submit(async () => {
+      const result = await getBrowserSupabaseClient().auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: buildEmailLinkUrl("/chat"),
           captchaToken: humanCheck.captchaToken ?? undefined,
         },
-      }),
-    );
+      });
+      hasSession = result.data.session !== null;
+      return result;
+    });
     humanCheck.requestNewChallenge();
-    if (isCreated) setIsAwaitingConfirmation(true);
+    if (!isCreated) return;
+    if (hasSession) router.replace("/chat");
+    else setIsAwaitingConfirmation(true);
   }
 
   if (isAwaitingConfirmation) {
