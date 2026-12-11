@@ -91,6 +91,7 @@ export function DocumentDrawer({
       )}
       {showsChanges && (
         <VersionChangesPanel
+          key={document.id}
           documentId={document.id}
           previousDocumentId={replacedId}
           comparedWithTitle={document.replacedDocument?.title ?? null}
