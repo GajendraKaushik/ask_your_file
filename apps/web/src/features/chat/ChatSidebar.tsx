@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChatSummary } from "@cwyd/shared";
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/Button";
 
 interface ChatSidebarProps {
@@ -25,7 +25,7 @@ export function ChatSidebar({
 }: ChatSidebarProps) {
   return (
     <nav aria-label="Conversations" className="flex min-w-0 flex-col gap-2">
-      <Button variant="secondary" onClick={onNew} className="justify-start">
+      <Button id="new-chat-button" variant="secondary" onClick={onNew} className="justify-start">
         New chat
       </Button>
       {listError && (
@@ -65,16 +65,26 @@ interface ChatRowProps {
 
 function ChatRow({ chat, isActive, onSelect, onRename, onDelete }: ChatRowProps) {
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  /** A rename ends once, whichever of Enter, Escape or blur comes first; removing the input can fire blur too. */
+  const isRenameDoneRef = useRef(true);
 
-  function commitRename() {
-    const title = draftTitle?.trim() ?? "";
+  function startRename() {
+    isRenameDoneRef.current = false;
+    setDraftTitle(chat.title);
+  }
+
+  function finishRename(shouldSave: boolean, value: string) {
+    if (isRenameDoneRef.current) return;
+    isRenameDoneRef.current = true;
     setDraftTitle(null);
-    if (title !== "" && title !== chat.title) onRename(title);
+    const title = value.trim();
+    if (shouldSave && title !== "" && title !== chat.title) onRename(title);
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") commitRename();
-    if (event.key === "Escape") setDraftTitle(null);
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Enter") finishRename(true, draftTitle ?? "");
+    if (event.key === "Escape") finishRename(false, "");
   }
 
   if (draftTitle !== null) {
@@ -87,7 +97,7 @@ function ChatRow({ chat, isActive, onSelect, onRename, onDelete }: ChatRowProps)
           maxLength={120}
           onChange={(event) => setDraftTitle(event.target.value)}
           onKeyDown={handleKeyDown}
-          onBlur={commitRename}
+          onBlur={() => finishRename(true, draftTitle)}
           className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
         />
       </li>
@@ -107,7 +117,7 @@ function ChatRow({ chat, isActive, onSelect, onRename, onDelete }: ChatRowProps)
       </button>
       <button
         type="button"
-        onClick={() => setDraftTitle(chat.title)}
+        onClick={startRename}
         aria-label={`Rename “${chat.title}”`}
         className="rounded px-1.5 py-1 text-xs text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
       >
