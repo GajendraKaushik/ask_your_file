@@ -27,6 +27,12 @@ const OLD_POLICY = candidate("old", "Refund Policy v1.pdf", POLICY_V1, "2026-01-
 const NEW_POLICY = candidate("new", "Refund Policy v2.pdf", POLICY_V2, "2026-02-01T00:00:00Z");
 
 describe("findLikelyPreviousVersion", () => {
+  it("does not offer two different documents from one template when only the party names differ", () => {
+    const acme = candidate("acme", "Contract Acme.pdf", BOILERPLATE, "2026-01-01T00:00:00Z");
+    const globex = candidate("globex", "Contract Globex.pdf", BOILERPLATE, "2026-02-01T00:00:00Z");
+    expect(findLikelyPreviousVersion(globex, [acme], new Set())).toBeNull();
+  });
+
   it("offers an older document with the same title and nearly the same text", () => {
     expect(findLikelyPreviousVersion(NEW_POLICY, [OLD_POLICY], new Set())?.documentId).toBe("old");
   });

@@ -4,7 +4,7 @@ import { estimateMinHashSimilarity } from "../../core/similarity/minhash.js";
 /** Text must be this alike before a document is offered as a version of another. */
 const LIKELY_VERSION_TEXT_THRESHOLD = 0.6;
 /** Titles must match too, so two different documents with shared boilerplate are not joined. */
-const LIKELY_VERSION_TITLE_THRESHOLD = 0.5;
+const LIKELY_VERSION_TITLE_THRESHOLD = 0.8;
 
 export interface VersionCandidate {
   documentId: string;
