@@ -16,6 +16,7 @@ export async function listVersionChunks(
       .select("heading_path, content, embedding")
       .eq("version_id", versionId)
       .order("chunk_index", { ascending: true })
+      .order("id", { ascending: true })
       .range(from, from + CHUNK_PAGE_SIZE - 1);
     if (error) throw toAppErrorFromDatabase(error);
     const page = (data ?? []) as ChunkRow[];
