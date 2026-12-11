@@ -6,7 +6,12 @@ import { Toaster } from "../../components/ui/Toaster";
 import { useToasts } from "../../components/ui/use-toasts";
 import { SessionExpiredError, messageForError } from "../../lib/api/api-error";
 import { redirectToSignIn } from "../../lib/api/api-request";
-import { deleteDocument, uploadDocument } from "./documents-api";
+import {
+  deleteDocument,
+  keepDocumentSeparate,
+  replacePreviousDocument,
+  uploadDocument,
+} from "./documents-api";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { DocumentDrawer } from "./DocumentDrawer";
 import { DocumentList } from "./DocumentList";
@@ -14,7 +19,7 @@ import { findUploadProblem } from "./validate-upload-file";
 import { ServerStatusBanner } from "./ServerStatusBanner";
 import { UploadDropzone } from "./UploadDropzone";
 import { useDocuments } from "./use-documents";
-import { ERROR_MESSAGES } from "@cwyd/shared";
+import { ERROR_MESSAGES, type DocumentLink } from "@cwyd/shared";
 
 export function DocumentsWorkspace() {
   const { documents, loadError, isSlow, refresh } = useDocuments();
@@ -23,6 +28,7 @@ export function DocumentsWorkspace() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<DocumentSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeciding, setIsDeciding] = useState(false);
 
   const selected = documents?.find((document) => document.id === selectedId) ?? null;
   const isUploading = uploadProgress !== null;
@@ -48,6 +54,26 @@ export function DocumentsWorkspace() {
       showToast(messageForError(error), "error");
     } finally {
       setUploadProgress(null);
+    }
+  }
+
+  async function decideVersion(previous: DocumentLink, decision: "replace" | "keep") {
+    if (!selected) return;
+    setIsDeciding(true);
+    try {
+      if (decision === "replace") {
+        await replacePreviousDocument(selected.id, previous.documentId);
+        showToast(`Replaced “${previous.title}”. It is no longer searched.`, "success");
+      } else {
+        await keepDocumentSeparate(selected.id, previous.documentId);
+        showToast("Both documents will be kept.", "success");
+      }
+      await refresh();
+    } catch (error) {
+      if (error instanceof SessionExpiredError) return redirectToSignIn();
+      showToast(messageForError(error), "error");
+    } finally {
+      setIsDeciding(false);
     }
   }
 
@@ -124,8 +150,10 @@ export function DocumentsWorkspace() {
         {selected ? (
           <DocumentDrawer
             document={selected}
-            isBusy={isUploading || isDeleting}
+            isBusy={isUploading || isDeleting || isDeciding}
             onClose={() => setSelectedId(null)}
+            onReplacePrevious={(previous) => void decideVersion(previous, "replace")}
+            onKeepBoth={(previous) => void decideVersion(previous, "keep")}
             onReplace={(file) => void handleFile(file, selected.id)}
             onDelete={() => setPendingDelete(selected)}
           />

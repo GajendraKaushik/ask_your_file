@@ -8,6 +8,7 @@ import {
 } from "@cwyd/shared";
 import { ApiUnreachableError } from "../../lib/api/api-error";
 import { apiRequest } from "../../lib/api/api-request";
+import { sendJson } from "../../lib/api/send-json";
 import { throwIfResponseFailed } from "../../lib/api/throw-if-response-failed";
 
 export async function listChats(): Promise<ChatSummary[]> {
@@ -53,12 +54,4 @@ export async function openAnswerStream(
   await throwIfResponseFailed(response);
   if (!response.body) throw new ApiUnreachableError();
   return response.body;
-}
-
-function sendJson(path: string, method: string, body?: unknown): Promise<Response> {
-  return apiRequest(path, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
 }

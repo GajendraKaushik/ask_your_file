@@ -1,11 +1,13 @@
 "use client";
 
-import type { DocumentSummary } from "@cwyd/shared";
+import type { DocumentLink, DocumentSummary } from "@cwyd/shared";
 import { useRef } from "react";
 import { Button } from "../../components/ui/Button";
 import { describeFailure } from "./document-status";
 import { StatusBadge } from "./StatusBadge";
 import { TrustCard } from "./TrustCard";
+import { VersionChangesPanel } from "./VersionChangesPanel";
+import { VersionPrompt } from "./VersionPrompt";
 
 interface DocumentDrawerProps {
   document: DocumentSummary;
@@ -13,6 +15,8 @@ interface DocumentDrawerProps {
   onClose: () => void;
   onReplace: (file: File) => void;
   onDelete: () => void;
+  onReplacePrevious: (previous: DocumentLink) => void;
+  onKeepBoth: (previous: DocumentLink) => void;
 }
 
 /** Details for one document: its state, the safety scan, and the actions that change it. */
@@ -22,11 +26,16 @@ export function DocumentDrawer({
   onClose,
   onReplace,
   onDelete,
+  onReplacePrevious,
+  onKeepBoth,
 }: DocumentDrawerProps) {
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const version = document.latestVersion;
   const isFailed = version.status === "failed";
   const canReplace = version.status === "ready" || isFailed;
+  const likelyPrevious = document.likelyPreviousDocument;
+  const replacedId = document.replacedDocument?.documentId ?? null;
+  const showsChanges = replacedId !== null || version.versionNumber > 1;
 
   return (
     <aside
@@ -65,6 +74,21 @@ export function DocumentDrawer({
         >
           {describeFailure(version)}
         </p>
+      )}
+      {likelyPrevious && (
+        <VersionPrompt
+          previous={likelyPrevious}
+          isBusy={isBusy}
+          onReplace={() => onReplacePrevious(likelyPrevious)}
+          onKeepBoth={() => onKeepBoth(likelyPrevious)}
+        />
+      )}
+      {showsChanges && (
+        <VersionChangesPanel
+          documentId={document.id}
+          previousDocumentId={replacedId}
+          versionKey={`${version.id}:${replacedId ?? ""}`}
+        />
       )}
       {version.trustReport && <TrustCard report={version.trustReport} />}
       <div className="flex flex-wrap gap-2">
