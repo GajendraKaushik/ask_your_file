@@ -5,7 +5,13 @@ import { z } from "zod";
 import { AppError } from "../../core/errors/app-error.js";
 import type { UserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
 import { getAuthContext } from "../auth/require-auth.js";
-import { deleteDocument, getDocument, listDocuments, uploadDocument } from "./documents.service.js";
+import {
+  deleteDocument,
+  getDocument,
+  getDocumentFileUrl,
+  listDocuments,
+  uploadDocument,
+} from "./documents.service.js";
 
 /** Generous on purpose: long names are shortened by toDocumentTitle, not rejected. */
 const MAX_RAW_TITLE_LENGTH = 1024;
@@ -16,6 +22,10 @@ const uploadFieldsSchema = z.object({
 });
 
 const documentIdSchema = z.uuid();
+
+const fileUrlQuerySchema = z.object({
+  versionNumber: z.coerce.number().int().positive().optional(),
+});
 
 const parseSingleFile = multer({
   storage: multer.memoryStorage(),
@@ -67,6 +77,14 @@ export function createDocumentsRouter(createUserDbClient: UserScopedDbClientFact
     const documentId = parseDocumentId(request.params.documentId);
     const db = createUserDbClient(getAuthContext(request).accessToken);
     response.json(await getDocument(db, documentId));
+  });
+
+  router.get("/documents/:documentId/file-url", async (request, response) => {
+    const documentId = parseDocumentId(request.params.documentId);
+    const query = fileUrlQuerySchema.safeParse(request.query);
+    if (!query.success) throw new AppError("VALIDATION_FAILED");
+    const db = createUserDbClient(getAuthContext(request).accessToken);
+    response.json(await getDocumentFileUrl(db, documentId, query.data.versionNumber));
   });
 
   router.delete("/documents/:documentId", async (request, response) => {
