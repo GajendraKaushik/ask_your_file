@@ -4,6 +4,7 @@ import { buildApp } from "../../app.js";
 import { loadConfig } from "../../core/config/load-config.js";
 import { createLogger } from "../../core/logger/create-logger.js";
 import { createUserScopedDbClientFactory } from "../../core/supabase/create-user-scoped-db-client-factory.js";
+import { createFallbackLlmChain } from "../../modules/llm/create-fallback-llm-chain.js";
 import { createSupabaseAccessTokenVerifier } from "../../modules/auth/create-supabase-access-token-verifier.js";
 import { TEST_ENVIRONMENT } from "../build-test-app.js";
 import {
@@ -51,6 +52,12 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       logger: createLogger("silent"),
       verifyAccessToken: createSupabaseAccessTokenVerifier(isolationEnvironment),
       createUserDbClient: createUserScopedDbClientFactory(isolationEnvironment),
+      answering: {
+        chain: createFallbackLlmChain([]),
+        retrieve: async () => {
+          throw new Error("isolation tests do not exercise retrieval");
+        },
+      },
     });
   }
 
@@ -277,5 +284,28 @@ describe.skipIf(!isolationEnvironment)("tenant isolation (real Supabase)", () =>
       code: "DUPLICATE_DOCUMENT",
       existingDocumentId: first.body.documentId,
     });
+  });
+
+  it("answers 404 when user B posts a question to user A's chat, and B cannot read A's messages", async () => {
+    const { data: chat, error } = await fixture.tenantA.db
+      .from("chats")
+      .insert({ title: "Isolation chat" })
+      .select("id")
+      .single();
+    expect(error).toBeNull();
+    const chatId = chat?.id as string;
+
+    const intruderResponse = await request(buildRealApp())
+      .post(`/chats/${chatId}/messages`)
+      .set("Authorization", `Bearer ${fixture.tenantB.accessToken}`)
+      .send({ question: "What is the refund window?" });
+    expect(intruderResponse.status).toBe(404);
+    expect(intruderResponse.body.code).toBe("CHAT_NOT_FOUND");
+
+    const { data: intruderMessages } = await fixture.tenantB.db
+      .from("messages")
+      .select("id")
+      .eq("chat_id", chatId);
+    expect(intruderMessages).toEqual([]);
   });
 });

@@ -12,6 +12,9 @@ import type { UserScopedDbClientFactory } from "./core/supabase/create-user-scop
 import { createAuthRouter } from "./modules/auth/auth.routes.js";
 import { createRequireAuth } from "./modules/auth/require-auth.js";
 import type { AccessTokenVerifier } from "./modules/auth/verify-access-token.js";
+import { createChatRouter } from "./modules/chat/chat.routes.js";
+import type { LlmChain } from "./modules/llm/create-fallback-llm-chain.js";
+import type { RetrieveEvidence } from "./modules/chat/answer-question.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 
 const JSON_BODY_LIMIT = "32kb";
@@ -21,6 +24,7 @@ interface AppDependencies {
   logger: Logger;
   verifyAccessToken: AccessTokenVerifier;
   createUserDbClient: UserScopedDbClientFactory;
+  answering: { chain: LlmChain; retrieve: RetrieveEvidence };
 }
 
 export function buildApp({
@@ -28,6 +32,7 @@ export function buildApp({
   logger,
   verifyAccessToken,
   createUserDbClient,
+  answering,
 }: AppDependencies): Express {
   const requireAuth = createRequireAuth(verifyAccessToken);
   const app = express();
@@ -51,6 +56,14 @@ export function buildApp({
   app.use(requireAuth);
   app.use(createAuthRouter());
   app.use(createDocumentsRouter(createUserDbClient));
+  app.use(
+    createChatRouter({
+      createUserDbClient,
+      chain: answering.chain,
+      retrieve: answering.retrieve,
+      logger,
+    }),
+  );
 
   app.use((_request, _response, next) => next(new AppError("ROUTE_NOT_FOUND")));
   app.use(createErrorMiddleware());

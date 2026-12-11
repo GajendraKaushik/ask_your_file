@@ -1,0 +1,112 @@
+import { FUZZY_QUOTE_THRESHOLD } from "./chat-settings.js";
+
+/** Words that flip a statement's meaning; a quote that drops or adds one is a different claim. */
+const NEGATION_TOKENS = new Set([
+  "not",
+  "no",
+  "never",
+  "nor",
+  "none",
+  "neither",
+  "without",
+  "cannot",
+  "cant",
+  "dont",
+  "doesn",
+  "didn",
+  "isn",
+  "aren",
+  "wasn",
+  "weren",
+  "won",
+  "wouldn",
+  "shouldn",
+  "couldn",
+  "nothing",
+  "nobody",
+]);
+
+/** Case, Unicode form, punctuation and spacing are ignored, so "Clause 14.2(b)" matches "clause 14 2 b". */
+function normaliseForComparison(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** True only when the quote appears in the chunk, as whole words, or with close similarity and the same figures and negations. */
+export function verifyQuoteInChunk(quote: string, chunkContent: string): boolean {
+  const needle = normaliseForComparison(quote);
+  if (needle.length === 0) return false;
+  const haystack = normaliseForComparison(chunkContent);
+  if (` ${haystack} `.includes(` ${needle} `)) return true;
+  return bestWindowSimilarity(needle, haystack) >= FUZZY_QUOTE_THRESHOLD;
+}
+
+/** Slides a window the length of the quote across the chunk, sampling every eighth of a quote. */
+function bestWindowSimilarity(needle: string, haystack: string): number {
+  const size = Math.min(needle.length, haystack.length);
+  const step = Math.max(1, Math.floor(size / 8));
+  let best = 0;
+  for (let start = 0; start + size <= haystack.length; start += step) {
+    const window = haystack.slice(start, start + size);
+    if (windowKeepsFactsOf(needle, window, haystack, start)) {
+      best = Math.max(best, diceSimilarity(needle, window));
+    }
+  }
+  return best;
+}
+
+/** Figures and negations are compared on whole words inside the window, never on the chunk as a whole. */
+function windowKeepsFactsOf(
+  needle: string,
+  window: string,
+  haystack: string,
+  start: number,
+): boolean {
+  const windowTokens = wholeWordsIn(window, haystack, start);
+  const needleTokens = needle.split(" ");
+  const figuresKept = needleTokens.filter(hasDigit).every((token) => windowTokens.includes(token));
+  return figuresKept && negationsOf(needleTokens) === negationsOf(windowTokens);
+}
+
+/** Drops the first or last word of a window when the window cut it mid-word. */
+function wholeWordsIn(window: string, haystack: string, start: number): string[] {
+  const words = window.split(" ").filter(Boolean);
+  const endsAt = start + window.length;
+  if (start > 0 && haystack[start - 1] !== " ") words.shift();
+  if (endsAt < haystack.length && haystack[endsAt] !== " ") words.pop();
+  return words;
+}
+
+function hasDigit(token: string): boolean {
+  return /\d/.test(token);
+}
+
+function negationsOf(tokens: string[]): string {
+  return tokens
+    .filter((token) => NEGATION_TOKENS.has(token))
+    .sort()
+    .join(" ");
+}
+
+/** Dice coefficient over character bigrams: 1 for identical text, 0 for no shared pairs. */
+function diceSimilarity(first: string, second: string): number {
+  const firstPairs = bigramCounts(first);
+  const secondPairs = bigramCounts(second);
+  let shared = 0;
+  for (const [pair, count] of firstPairs) shared += Math.min(count, secondPairs.get(pair) ?? 0);
+  const total = Math.max(first.length - 1, 0) + Math.max(second.length - 1, 0);
+  return total === 0 ? 0 : (2 * shared) / total;
+}
+
+function bigramCounts(text: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (let index = 0; index + 1 < text.length; index += 1) {
+    const pair = text.slice(index, index + 2);
+    counts.set(pair, (counts.get(pair) ?? 0) + 1);
+  }
+  return counts;
+}
