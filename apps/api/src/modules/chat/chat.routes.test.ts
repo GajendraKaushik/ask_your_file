@@ -14,7 +14,7 @@ function storeWith(chat: { id: string; title: string } | null): ChatStore {
   return {
     findChat: async () => chat,
     findLatestUserQuestion: async () => undefined,
-    insertMessage: async () => "m1",
+    insertMessages: async () => undefined,
     fetchVersionLabels: async () => new Map(),
   };
 }

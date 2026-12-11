@@ -174,3 +174,12 @@ The embedding and reranking models load on first use through `core/models`, with
 - A follow-up is rewritten by joining it to the previous question, not by a model. A model rewrite is a later improvement.
 - The `AI_BUSY` retry-after hint is logged and held in the error, but the stream's error event carries only the code. The HTTP response for a busy error before streaming can carry it; the stream cannot without changing the shared error schema.
 - The answer pipeline has no route-level quota yet; CWYD-023 adds it.
+
+**Amendments after review (CWYD-016 fixes):**
+- The model's free-text summary is no longer shown. The headline is built from the verified claims' text, so it can say no more than the verified quotes. The model's summary field was removed from the prompt.
+- Quote verification works on whole words: an exact match must start and end at word boundaries, so "30" does not match "130" or "30th". A figure in the quote must appear in the matched passage itself, and negations ("not", "never", "cannot" and similar) must match on both sides.
+- A question whose retrieval finds nothing relevant gets an off-topic scope message, not "not found". "Not found" is kept for questions about the documents that the model could not answer from verified quotes.
+- Help requests must match the whole message. A question that starts with a help phrase is a document question.
+- The canary is checked on the raw reply and on the parsed fields. More than six claims are cut to six instead of failing the reply.
+- The user and assistant rows are written in one insert, and the request is checked for disconnection before anything is stored.
+- Corrected: the `AI_BUSY` retry hint cannot reach an HTTP response, because the stream has already sent its 200 headers. It is not in the stream's error event either; see the known gaps above.

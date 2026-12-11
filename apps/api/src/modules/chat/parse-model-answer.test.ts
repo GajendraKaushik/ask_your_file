@@ -14,10 +14,17 @@ describe("parseModelAnswer", () => {
     expect(parseModelAnswer(JSON.stringify(valid)).claims).toHaveLength(1);
   });
 
+  it("keeps the first six claims and cuts the rest instead of failing the whole reply", () => {
+    const claims = Array.from({ length: 8 }, () => valid.claims[0]);
+    expect(parseModelAnswer(JSON.stringify({ ...valid, claims })).claims).toHaveLength(6);
+  });
+
+  it("does not expose the model's free-text summary", () => {
+    expect(parseModelAnswer(JSON.stringify(valid))).not.toHaveProperty("summary");
+  });
+
   it("accepts a reply wrapped in a code fence", () => {
-    expect(parseModelAnswer("```json\n" + JSON.stringify(valid) + "\n```").summary).toBe(
-      "Refunds take 14 days.",
-    );
+    expect(parseModelAnswer("```json\n" + JSON.stringify(valid) + "\n```").claims).toHaveLength(1);
   });
 
   it("throws on a reply that is not the expected shape, so the chain can repair it", () => {

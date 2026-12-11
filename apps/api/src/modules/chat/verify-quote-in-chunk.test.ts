@@ -34,4 +34,32 @@ describe("verifyQuoteInChunk", () => {
     expect(verifyQuoteInChunk("  ", CHUNK)).toBe(false);
     expect(verifyQuoteInChunk("...", CHUNK)).toBe(false);
   });
+
+  it("does not match a figure inside a longer figure", () => {
+    expect(verifyQuoteInChunk("within 30 days", "Returns within 130 days are accepted.")).toBe(
+      false,
+    );
+  });
+
+  it("does not match a figure that differs only by an attached suffix", () => {
+    expect(verifyQuoteInChunk("the 30 day", "Claims close on the 30th day after delivery.")).toBe(
+      false,
+    );
+  });
+
+  it("checks the figures in the matched passage, not elsewhere in the chunk", () => {
+    const chunk = "Refunds within 14 days are accepted. Exchanges within 30 days are accepted.";
+    expect(verifyQuoteInChunk("Refunds within 30 days are accepted", chunk)).toBe(false);
+  });
+
+  it("rejects a fuzzy quote that drops a negation", () => {
+    const chunk =
+      "Customers may not return items after 14 days and refunds are not allowed for sale items.";
+    expect(
+      verifyQuoteInChunk(
+        "Customers may return items after 14 days and refunds are allowed for sale items",
+        chunk,
+      ),
+    ).toBe(false);
+  });
 });

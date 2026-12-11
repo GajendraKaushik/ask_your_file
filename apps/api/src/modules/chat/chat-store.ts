@@ -1,6 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AnswerResult, MessageRole } from "@cwyd/shared";
-import { AppError } from "../../core/errors/app-error.js";
 import { throwIfDatabaseFailed } from "../../core/supabase/throw-if-database-failed.js";
 
 export interface ChatRecord {
@@ -14,6 +13,7 @@ export interface VersionLabel {
 }
 
 export interface NewMessage {
+  id: string;
   chatId: string;
   role: MessageRole;
   content: string;
@@ -25,7 +25,7 @@ export interface NewMessage {
 export interface ChatStore {
   findChat(chatId: string): Promise<ChatRecord | null>;
   findLatestUserQuestion(chatId: string): Promise<string | undefined>;
-  insertMessage(message: NewMessage): Promise<string>;
+  insertMessages(messages: NewMessage[]): Promise<void>;
   fetchVersionLabels(versionIds: string[]): Promise<Map<string, VersionLabel>>;
 }
 
@@ -51,21 +51,18 @@ export function createChatStore(db: SupabaseClient): ChatStore {
       throwIfDatabaseFailed(error, "find previous question");
       return data?.[0]?.content;
     },
-    async insertMessage(message) {
-      const { data, error } = await db
-        .from("messages")
-        .insert({
+    async insertMessages(messages) {
+      const { error } = await db.from("messages").insert(
+        messages.map((message) => ({
+          id: message.id,
           chat_id: message.chatId,
           role: message.role,
           content: message.content,
           answer: message.answer,
           cited_document_ids: message.citedDocumentIds,
-        })
-        .select("id")
-        .single();
-      throwIfDatabaseFailed(error, "insert message");
-      if (!data) throw new AppError("INTERNAL_ERROR", { internalDetail: "insert returned no row" });
-      return data.id;
+        })),
+      );
+      throwIfDatabaseFailed(error, "insert messages");
     },
     async fetchVersionLabels(versionIds) {
       const labels = new Map<string, VersionLabel>();

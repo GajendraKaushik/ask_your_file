@@ -5,6 +5,7 @@ import type { ChatStore, NewMessage } from "./chat-store.js";
 import type { LlmChain } from "../llm/create-fallback-llm-chain.js";
 import type { EvidenceResult, RetrievedPassage } from "../retrieval/retrieve-evidence.js";
 
+const UUID = /^[0-9a-f-]{36}$/;
 const CHAT_ID = "e1000000-0000-4000-8000-000000000001";
 const CHUNK_A = "c1000000-0000-4000-8000-00000000000a";
 const CHUNK_B = "c1000000-0000-4000-8000-00000000000b";
@@ -48,9 +49,8 @@ function fakeStore(previousQuestion?: string): ChatStore & { inserted: NewMessag
     inserted,
     findChat: async () => ({ id: CHAT_ID, title: "New chat" }),
     findLatestUserQuestion: async () => previousQuestion,
-    insertMessage: async (message) => {
-      inserted.push(message);
-      return `m${inserted.length}`;
+    insertMessages: async (messages) => {
+      inserted.push(...messages);
     },
     fetchVersionLabels: async () =>
       new Map([
@@ -120,7 +120,9 @@ describe("answerQuestion", () => {
   it("answers a greeting without retrieval", async () => {
     const { deps, store } = dependencies({});
     const events = await collect(deps, "hello");
-    expect(events).toEqual([expect.objectContaining({ type: "reply", messageId: "m2" })]);
+    expect(events).toEqual([
+      expect.objectContaining({ type: "reply", messageId: expect.stringMatching(UUID) }),
+    ]);
     expect(deps.retrieve).not.toHaveBeenCalled();
     expect(store.inserted.map((message) => message.role)).toEqual(["user", "assistant"]);
   });
@@ -210,6 +212,7 @@ describe("answerQuestion", () => {
     });
     const result = (await collect(deps, "Refund window?")).at(-1);
     expect(result).toMatchObject({ answer: { state: "not_found", closestPassages: [] } });
+    expect(JSON.stringify(result)).toContain("doesn't seem to be about your documents");
   });
 
   it("merges a short follow-up with the previous question before searching", async () => {
@@ -222,6 +225,19 @@ describe("answerQuestion", () => {
         documentIds: null,
       },
     );
+  });
+
+  it("builds the headline only from verified claim text, never from a free-text summary", async () => {
+    const { deps } = dependencies({
+      chain: chainReplying(
+        reply([claimFor(CHUNK_A, "within 14 days")], {
+          summary: "Refunds are available within 30 days and shipping is free.",
+        }),
+      ),
+    });
+    const result = (await collect(deps, "Refund window?")).at(-1);
+    expect(result).toMatchObject({ answer: { summary: "Claim: within 14 days" } });
+    expect(JSON.stringify(result)).not.toContain("shipping is free");
   });
 
   it("stores nothing and fails when the client has already disconnected", async () => {
