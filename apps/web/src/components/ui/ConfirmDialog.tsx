@@ -8,6 +8,8 @@ interface ConfirmDialogProps {
   description: ReactNode;
   confirmLabel: string;
   isBusy: boolean;
+  /** Element id to focus on close when the control that opened the dialog has been removed. */
+  fallbackFocusId?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -21,6 +23,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   isBusy,
+  fallbackFocusId,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -31,9 +34,10 @@ export function ConfirmDialog({
     const openerElement = document.activeElement;
     cancelRef.current?.focus();
     return () => {
-      if (openerElement instanceof HTMLElement) openerElement.focus();
+      if (openerElement instanceof HTMLElement && openerElement.isConnected) openerElement.focus();
+      else if (fallbackFocusId) document.getElementById(fallbackFocusId)?.focus();
     };
-  }, []);
+  }, [fallbackFocusId]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

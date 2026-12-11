@@ -8,6 +8,7 @@ interface ChatThreadProps {
   pending: PendingAnswer | null;
   documents: DocumentSummary[] | null;
   suggestions: string[];
+  isLoadingHistory: boolean;
   onRetry: () => void;
   onSuggest: (question: string) => void;
 }
@@ -18,16 +19,22 @@ export function ChatThread({
   pending,
   documents,
   suggestions,
+  isLoadingHistory,
   onRetry,
   onSuggest,
 }: ChatThreadProps) {
   const knownDocumentIds = documents ? new Set(documents.map((document) => document.id)) : null;
   const hasSearchableDocuments =
     documents?.some((document) => document.activeVersion !== null) ?? false;
-  const isEmpty = messages.length === 0 && pending === null;
+  const isEmpty = messages.length === 0 && pending === null && !isLoadingHistory;
 
   return (
-    <div aria-live="polite" className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      {isLoadingHistory && (
+        <p role="status" className="text-sm text-slate-500">
+          Loading conversation…
+        </p>
+      )}
       {isEmpty && (
         <EmptyChatState
           hasSearchableDocuments={hasSearchableDocuments}

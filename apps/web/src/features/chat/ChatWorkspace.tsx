@@ -28,6 +28,8 @@ export function ChatWorkspace() {
 
   const searchable = documents?.filter((document) => document.activeVersion !== null) ?? [];
   const activeScope = scopeIds.filter((id) => searchable.some((document) => document.id === id));
+  /** A selection never widens: if every chosen document is gone, the server finds nothing instead of searching all. */
+  const scopeForQuestion = scopeIds.length > 0 ? scopeIds : undefined;
   const isReady = documents !== null && searchable.length > 0;
 
   async function handleRename(chatId: string, title: string) {
@@ -46,8 +48,8 @@ export function ChatWorkspace() {
     try {
       await deleteChat(pendingDelete.id);
       if (thread.activeChatId === pendingDelete.id) thread.selectChat(null);
-      setPendingDelete(null);
       await reload();
+      setPendingDelete(null);
     } catch (error) {
       if (error instanceof SessionExpiredError) return redirectToSignIn();
       showToast(messageForError(error), "error");
@@ -87,16 +89,14 @@ export function ChatWorkspace() {
           pending={thread.pending}
           documents={documents}
           suggestions={collectSuggestedQuestions(searchable)}
+          isLoadingHistory={thread.isLoadingHistory}
           onRetry={thread.retry}
-          onSuggest={(question) =>
-            thread.send(question, activeScope.length > 0 ? activeScope : undefined)
-          }
+          onSuggest={(question) => thread.send(question, scopeForQuestion)}
         />
         <MessageComposer
-          disabled={thread.isStreaming || !isReady}
-          onSend={(question) =>
-            thread.send(question, activeScope.length > 0 ? activeScope : undefined)
-          }
+          isBusy={thread.isStreaming}
+          isUnavailable={!isReady}
+          onSend={(question) => thread.send(question, scopeForQuestion)}
         />
       </section>
       {pendingDelete && (
@@ -105,6 +105,7 @@ export function ChatWorkspace() {
           description={`“${pendingDelete.title}” and its messages will be removed. Your documents are not affected.`}
           confirmLabel="Delete conversation"
           isBusy={isDeleting}
+          fallbackFocusId="new-chat-button"
           onConfirm={() => void confirmDelete()}
           onCancel={() => setPendingDelete(null)}
         />

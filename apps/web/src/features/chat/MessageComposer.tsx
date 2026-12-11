@@ -7,15 +7,18 @@ import { Button } from "../../components/ui/Button";
 const COUNTER_SHOWN_FROM = Math.floor(MAX_QUESTION_LENGTH * 0.8);
 
 interface MessageComposerProps {
-  disabled: boolean;
+  /** An answer is streaming. The field stays focused but read-only, so keyboard users keep their place. */
+  isBusy: boolean;
+  /** No searchable document exists yet, so nothing can be asked. */
+  isUnavailable: boolean;
   onSend: (question: string) => void;
 }
 
-/** Enter sends; Shift+Enter starts a new line. Sending is blocked while an answer is still streaming. */
-export function MessageComposer({ disabled, onSend }: MessageComposerProps) {
+/** Enter sends; Shift+Enter starts a new line. */
+export function MessageComposer({ isBusy, isUnavailable, onSend }: MessageComposerProps) {
   const [text, setText] = useState("");
   const remaining = MAX_QUESTION_LENGTH - text.length;
-  const canSend = !disabled && text.trim() !== "" && remaining >= 0;
+  const canSend = !isBusy && !isUnavailable && text.trim() !== "" && remaining >= 0;
 
   function submit() {
     if (!canSend) return;
@@ -44,7 +47,8 @@ export function MessageComposer({ disabled, onSend }: MessageComposerProps) {
         id="chat-question"
         rows={2}
         value={text}
-        disabled={disabled}
+        disabled={isUnavailable}
+        readOnly={isBusy}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={handleKeyDown}
         aria-describedby="chat-question-counter"
@@ -61,7 +65,7 @@ export function MessageComposer({ disabled, onSend }: MessageComposerProps) {
               : `${remaining} characters left`
             : null}
         </p>
-        <Button type="submit" disabled={!canSend} isLoading={disabled}>
+        <Button type="submit" disabled={!canSend} isLoading={isBusy}>
           Send
         </Button>
       </div>
