@@ -1,4 +1,4 @@
-import { MAX_UPLOAD_BYTES, type SupportedMimeType } from "@cwyd/shared";
+import { DOCX_MIME_TYPE, MAX_UPLOAD_BYTES, type SupportedMimeType } from "@cwyd/shared";
 import { fileTypeFromBuffer } from "file-type";
 import { AppError } from "../../core/errors/app-error.js";
 
@@ -9,7 +9,7 @@ interface ValidatedUpload {
 
 const PDF: ValidatedUpload = { mimeType: "application/pdf", fileExtension: "pdf" };
 const DOCX: ValidatedUpload = {
-  mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  mimeType: DOCX_MIME_TYPE,
   fileExtension: "docx",
 };
 const PLAIN_TEXT: ValidatedUpload = { mimeType: "text/plain", fileExtension: "txt" };

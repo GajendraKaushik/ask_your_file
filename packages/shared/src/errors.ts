@@ -20,6 +20,8 @@ export const ERROR_CODES = [
   "SIGNUPS_PAUSED",
   "PDF_PASSWORD_PROTECTED",
   "PDF_UNREADABLE",
+  "DOCX_UNREADABLE",
+  "DOCX_TOO_LARGE",
   "PDF_NO_TEXT_LAYER",
   "PDF_TOO_MANY_PAGES",
   "DOCUMENT_HAS_NO_TEXT",
@@ -59,6 +61,9 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   PDF_PASSWORD_PROTECTED:
     "This PDF is password-protected. Remove the password and upload it again.",
   PDF_UNREADABLE: "This PDF appears to be damaged and can't be read.",
+  DOCX_UNREADABLE:
+    "This Word file appears to be damaged or isn't a valid .docx, so it can't be read.",
+  DOCX_TOO_LARGE: "This Word file expands to more text than can be read safely.",
   PDF_NO_TEXT_LAYER:
     "This looks like a scanned PDF with no selectable text. Scanned documents aren't supported yet.",
   PDF_TOO_MANY_PAGES: `This PDF has more than ${MAX_PDF_PAGES} pages. Split it into smaller files.`,

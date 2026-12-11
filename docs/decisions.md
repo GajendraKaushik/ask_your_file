@@ -124,3 +124,13 @@ Activation supersedes the previous version and deletes its chunks in one transac
 **Why:** partial chunks from a failed attempt would otherwise stay in the table, and a retry would add duplicates. Loading the model at boot would slow every API start, and a download failure should not stop the API.
 
 **Trade-off:** the first job after a cold start can wait for the model download. A download that runs longer than the stale-lock window (600 s) can let another attempt take the job over; the fence then stops the slower worker from writing anything.
+
+## D-013 · DOCX and text parsers share the PDF output shape; Word files are size-checked before unpacking (CWYD-010)
+
+**Decision:** DOCX goes through mammoth to HTML, then parse5 to blocks. Plain text and Markdown are split at blank lines, and a Markdown heading on a paragraph's first line becomes a heading. All three return the same `ParsedDocument` as the PDF parser, with every block on page 1. Before any unpacking, the Word file's zip directory is read and refused when its entries declare more than 50 MB of text, or more than 100 times its own compressed size. Images are never encoded.
+
+Parser choice is a switch in `parseDocumentFile`, not the `selectParserForMimeType` function named in PLAN §6. The text parser takes a `"text" | "markdown"` format argument instead of a separate function, so the two text formats share one code path.
+
+**Why:** the upload limit counts compressed bytes, and deflate can expand text roughly a thousandfold, so a 20 MB upload could otherwise use gigabytes of memory in the shared worker. Mammoth's default would also encode every image as a data URI that the parser then discards.
+
+**Trade-off:** the size check reads the zip directory and trusts its declared sizes. A file that lies about them is still bounded by mammoth's own reading of the entries, but this is not a hard memory limit. Zip64 archives are refused as unreadable.
