@@ -1,23 +1,39 @@
 import { getBrowserSupabaseClient } from "../supabase/get-browser-supabase-client";
-import { SessionExpiredError } from "./api-error";
+import { ApiUnreachableError, SessionExpiredError } from "./api-error";
 
-/** The browser's current access token, refreshed first when asked. */
+const HTTP_UNAUTHORIZED = 401;
+
 async function readAccessToken(refresh: boolean): Promise<string> {
-  const supabase = getBrowserSupabaseClient();
-  const result = refresh ? await supabase.auth.refreshSession() : await supabase.auth.getSession();
-  const token = result.data.session?.access_token;
+  const token = refresh ? await refreshedAccessToken() : await currentAccessToken();
   if (!token) throw new SessionExpiredError();
   return token;
 }
 
+async function currentAccessToken(): Promise<string | undefined> {
+  const { data } = await getBrowserSupabaseClient().auth.getSession();
+  return data.session?.access_token;
+}
+
+/** A refresh that cannot reach the auth server is a connectivity problem, not an expired session. */
+async function refreshedAccessToken(): Promise<string | undefined> {
+  try {
+    const { data } = await getBrowserSupabaseClient().auth.refreshSession();
+    return data.session?.access_token;
+  } catch {
+    throw new ApiUnreachableError();
+  }
+}
+
 /**
  * Runs one request with the current token. A 401 means the token expired, so the session is refreshed
- * once and the request is sent again. If the refresh fails, the caller gets SessionExpiredError.
+ * once and the request is sent again. A second 401, or no session left to refresh, ends the session.
  */
 export async function sendWithSession<T extends { status: number }>(
   attempt: (accessToken: string) => Promise<T>,
 ): Promise<T> {
   const first = await attempt(await readAccessToken(false));
-  if (first.status !== 401) return first;
-  return attempt(await readAccessToken(true));
+  if (first.status !== HTTP_UNAUTHORIZED) return first;
+  const retried = await attempt(await readAccessToken(true));
+  if (retried.status === HTTP_UNAUTHORIZED) throw new SessionExpiredError();
+  return retried;
 }
