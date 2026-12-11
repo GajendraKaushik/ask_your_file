@@ -3,6 +3,7 @@
 import type { ChatSummary } from "@cwyd/shared";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../../components/ui/Button";
+import { PencilIcon, TrashIcon } from "../../components/ui/AppIcons";
 
 interface ChatSidebarProps {
   chats: ChatSummary[] | null;
@@ -127,17 +128,19 @@ function ChatRow({ chat, isActive, onSelect, onRename, onDelete }: ChatRowProps)
         type="button"
         onClick={startRename}
         aria-label={`Rename “${chat.title}”`}
-        className="rounded px-1.5 py-1 text-xs text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
+        title="Rename"
+        className="rounded p-1.5 text-slate-600 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
       >
-        Rename
+        <PencilIcon />
       </button>
       <button
         type="button"
         onClick={onDelete}
         aria-label={`Delete “${chat.title}”`}
-        className="rounded px-1.5 py-1 text-xs text-red-700 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
+        title="Delete"
+        className="rounded p-1.5 text-red-700 hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:outline-none"
       >
-        Delete
+        <TrashIcon />
       </button>
     </li>
   );

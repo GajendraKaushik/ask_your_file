@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
 import { QuotaStatus } from "../../features/usage/QuotaStatus";
-import { ChatIcon, DocumentIcon } from "../../components/ui/NavIcons";
+import { ChatIcon, DocumentIcon } from "../../components/ui/AppIcons";
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
