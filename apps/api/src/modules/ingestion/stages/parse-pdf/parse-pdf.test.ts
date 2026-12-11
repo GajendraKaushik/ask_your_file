@@ -36,6 +36,12 @@ async function parsePolicyDocument() {
 }
 
 describe("parsePdf", () => {
+  it("reads a PDF handed over as a Node Buffer, as an upload arrives", async () => {
+    const pdfBytes = await createTestPdf([policyPage(1), policyPage(2), policyPage(3)]);
+    const parsed = await parsePdf(Buffer.from(pdfBytes));
+    expect(parsed.pageCount).toBe(3);
+  });
+
   it("reads headings, paragraphs and tables in order with page numbers", async () => {
     const parsed = await parsePolicyDocument();
     const firstPage = parsed.blocks.filter((block) => block.pageStart === 1);
