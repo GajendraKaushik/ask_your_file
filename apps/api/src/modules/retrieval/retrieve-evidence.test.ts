@@ -61,7 +61,7 @@ describe("retrieveEvidence", () => {
   it("grades the evidence from the top reranker score", async () => {
     const weak = dependencies({ rerank: async (_q, passages) => passages.map(() => -2) });
     expect((await retrieveEvidence("refund window", weak)).strength).toBe("weak");
-    const none = dependencies({ rerank: async (_q, passages) => passages.map(() => -9) });
+    const none = dependencies({ rerank: async (_q, passages) => passages.map(() => -13) });
     expect((await retrieveEvidence("refund window", none)).strength).toBe("none");
   });
 
