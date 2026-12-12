@@ -14,29 +14,29 @@ export default async function SignedInLayout({ children }: { children: ReactNode
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-2">
-        <div className="flex items-center gap-4">
+        <div className="brand-nav flex items-center gap-3">
           <span className="app-name-group">
             <span className="app-name font-semibold text-emerald-700">Ask Your Files</span>
             <span className="app-name-icons" aria-hidden="true">
               <QuestionIcon className="text-sky-700" />
               <DocumentIcon className="text-amber-700" />
-              <ChatIcon className="text-emerald-700" />
+              <ChatIcon className="text-sky-700" />
             </span>
           </span>
-          <nav aria-label="Main" className="flex gap-2 text-sm font-medium">
+          <nav aria-label="Main" className="flex gap-3 text-sm font-medium">
             <Link
               href="/documents"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-amber-700 hover:bg-amber-50"
             >
               <DocumentIcon />
-              Documents
+              <span className="tab-label">Documents</span>
             </Link>
             <Link
               href="/chat"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sky-700 hover:bg-sky-50"
             >
               <ChatIcon />
-              Chat
+              <span className="tab-label">Chat</span>
             </Link>
           </nav>
         </div>
