@@ -20,7 +20,7 @@
     "duplicates": "jscpd apps packages scripts",
     "test": "vitest run --passWithNoTests",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run comments && npm run knip && npm run duplicates && npm run test",
-    "prepare": "husky",
+    "prepare": "husky || true",
     "test:isolation": "CWYD_TEST_SUITE=isolation vitest run",
     "eval": "npm run eval --workspace @cwyd/api"
   },
