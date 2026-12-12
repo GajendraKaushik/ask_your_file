@@ -227,6 +227,26 @@ describe("answerQuestion", () => {
     );
   });
 
+  it("answers only the question asked, even when retrieval used a merged follow-up", async () => {
+    const requests: unknown[] = [];
+    const chain = {
+      generateStructured: async (request: unknown, parse: (value: string) => unknown) => {
+        requests.push(request);
+        return parse(reply([claimFor(CHUNK_A, "within 14 days")]));
+      },
+      streamText: async function* () {
+        yield* [];
+      },
+    } as unknown as LlmChain;
+    const { deps } = dependencies({
+      store: fakeStore("Which is faster, an HDD or an SSD?"),
+      chain,
+    });
+    await collect(deps, "Who invented the computer?");
+    expect(JSON.stringify(requests[0])).toContain("Who invented the computer?");
+    expect(JSON.stringify(requests[0])).not.toContain("Which is faster");
+  });
+
   it("builds the headline only from verified claim text, never from a free-text summary", async () => {
     const { deps } = dependencies({
       chain: chainReplying(
