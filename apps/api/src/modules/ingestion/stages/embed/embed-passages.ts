@@ -4,8 +4,11 @@ import type { TextEmbedder } from "../../../../core/models/embedding-model.js";
 /** Turns each text into a vector, in the order given. */
 export type PassageEmbedder = TextEmbedder;
 
-/** Passages per model call: larger batches use more memory than they save time. */
-export const EMBEDDING_BATCH_SIZE = 32;
+/**
+ * Passages per model call. Measured on this machine: peak memory was about 292 MB at 4 passages,
+ * 336 MB at 8 and 469 MB at 32, and the free host stops the process at 512 MB.
+ */
+export const EMBEDDING_BATCH_SIZE = 4;
 
 /**
  * Embeds passages in batches and returns unit-length vectors aligned with the input order.
