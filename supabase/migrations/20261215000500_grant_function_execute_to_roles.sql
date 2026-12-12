@@ -18,5 +18,5 @@ grant execute on function public.measure_used_storage_bytes(uuid) to service_rol
 grant execute on function public.redact_answers_citing_document(uuid) to service_role;
 grant execute on function public.register_document_upload(text, text, text, bigint, text, uuid) to service_role;
 grant execute on function public.replace_previous_document(uuid, uuid) to service_role;
-grant execute on function public.search_chunks_hybrid(vector, text, integer, uuid[]) to service_role;
+grant execute on function public.search_chunks_hybrid(extensions.vector, text, integer, uuid[]) to service_role;
 grant execute on function public.user_quota_limit(text) to service_role;
