@@ -47,14 +47,10 @@ body {
   .app-name-group:hover .app-name-icons {
     opacity: 1;
   }
-  /* The tab text is visually hidden while the name is hovered but stays available to screen readers. */
-  .brand-nav:has(.app-name-group:hover) .tab-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+  /* While the name is hovered, the tabs fade out and ignore the pointer; they keep their space, so nothing shifts. */
+  .brand-nav:has(.app-name-group:hover) nav {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 
