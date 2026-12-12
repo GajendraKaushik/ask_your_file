@@ -71,15 +71,6 @@ export function QuestionIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-/** A light bulb, for answers in the header name hover. */
-export function AnswerIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <OutlineIcon {...props}>
-      <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
-    </OutlineIcon>
-  );
-}
-
 /** A page with a folded corner, for the documents section of the header. */
 export function DocumentIcon(props: SVGProps<SVGSVGElement>) {
   return (
