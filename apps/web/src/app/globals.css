@@ -18,31 +18,32 @@ body {
 
 .app-name {
   display: inline-block;
-  transition:
-    color 0.2s ease,
-    transform 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
-.app-name:hover {
-  color: var(--color-emerald-600);
-  transform: translateY(-1px) scale(1.03);
-}
-
+/* The name and the icons share one cell, so hovering swaps them without moving the header. */
 .app-name-group {
+  display: inline-grid;
+}
+
+.app-name,
+.app-name-icons {
+  grid-area: 1 / 1;
+}
+
+.app-name-icons {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-
-/* Hover reveals the icons only where a pointer exists; the name stays readable without them. */
-.app-name-icons {
-  display: inline-flex;
-  gap: 6px;
   opacity: 0;
   transition: opacity 0.2s ease;
 }
 
+/* Hover swaps the name for the icons only where a pointer exists; touch screens keep the name. */
 @media (hover: hover) {
+  .app-name-group:hover .app-name {
+    opacity: 0;
+  }
   .app-name-group:hover .app-name-icons {
     opacity: 1;
   }
@@ -80,9 +81,6 @@ body {
   .app-name,
   .app-name-icons {
     transition: none;
-  }
-  .app-name:hover {
-    transform: none;
   }
   .question-chip:hover::after {
     animation: none;

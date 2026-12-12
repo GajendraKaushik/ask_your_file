@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
 import { QuotaStatus } from "../../features/usage/QuotaStatus";
-import { AnswerIcon, ChatIcon, DocumentIcon, QuestionIcon } from "../../components/ui/AppIcons";
+import { ChatIcon, DocumentIcon, QuestionIcon } from "../../components/ui/AppIcons";
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
@@ -20,23 +20,23 @@ export default async function SignedInLayout({ children }: { children: ReactNode
             <span className="app-name-icons" aria-hidden="true">
               <QuestionIcon className="text-sky-700" />
               <DocumentIcon className="text-amber-700" />
-              <AnswerIcon className="text-emerald-700" />
+              <ChatIcon className="text-emerald-700" />
             </span>
           </span>
           <nav aria-label="Main" className="flex gap-2 text-sm font-medium">
-            <Link
-              href="/chat"
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sky-700 hover:bg-sky-50"
-            >
-              <ChatIcon />
-              Chat
-            </Link>
             <Link
               href="/documents"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-amber-700 hover:bg-amber-50"
             >
               <DocumentIcon />
               Documents
+            </Link>
+            <Link
+              href="/chat"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sky-700 hover:bg-sky-50"
+            >
+              <ChatIcon />
+              Chat
             </Link>
           </nav>
         </div>
