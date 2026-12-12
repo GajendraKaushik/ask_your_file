@@ -122,8 +122,40 @@ npm run eval
 
 This runs the retrieval and answer checks and writes `eval/report.md`. It calls Gemini, so it uses your free daily quota. Run it only when you change retrieval, prompts or thresholds.
 
+## Demo video
+
+Link: _to be added after recording_
+
+Suggested flow, about three minutes:
+
+1. Sign up, then upload `computer_and_its_parts_plain_text.pdf` and wait for **Ready**.
+2. Ask "Which is faster, an HDD or an SSD, and why?" and point at the two quote chips.
+3. Ask "Who invented the computer?" and show that the app says the documents do not mention it, with no guessed answer.
+4. Show the header counter, then open the quote to show the highlighted passage.
+
+## The decision I would defend hardest
+
+**An answer is shown only when every claim matches a verified quote.**
+
+Each claim must name a passage that was given to the model, and its quote must be found in that passage. Numbers in the quote must match exactly, so "within 30 days" cannot pass against "within 14 days". Claims that fail are dropped. If no claims survive, the answer is "not found". The model is never trusted to decide what the user sees.
+
+Why: a fabricated citation cannot reach the user, and a similarity score alone would let wrong numbers through. The trade-off is that some correct answers are dropped when the quote does not match closely enough. The known gaps are listed in [`docs/decisions.md`](docs/decisions.md) under D-017.
+
+## AI mistakes caught in production
+
+These are the three production problems that users hit. In each case the AI had assumed something that was true locally and false on the hosted service.
+
+1. **Hosted database missing permissions (CWYD-031, CWYD-034, CWYD-035).** Uploads, quote reads and the ingestion worker failed with "permission denied". The AI assumed the hosted project had the same default permissions as the local Supabase stack. It did not. Caught from the Render logs. Fixed with migrations that grant the permissions explicitly, then checked on the hosted project with `has_table_privilege` and `has_function_privilege`.
+2. **Deploy builds failing on Render and Vercel (CWYD-030, CWYD-032, CWYD-033).** The API build used a `tsup` flag that this version does not support. The web build failed because the hosting service skips dev dependencies, so the Tailwind, PostCSS and TypeScript build tools were missing. Caught from the build logs. Fixed with a `tsup.config.ts`, moving the build tools to runtime dependencies, and a `prepare` script that does not fail.
+3. **A follow-up answered the wrong question (CWYD-038).** A short question was joined to the previous one so the search had the subject. The joined text also went into the prompt, so "Who invented the computer?" was answered with the SSD text. Caught by a live test. Fixed so the prompt uses only the question asked, with a test that checks it.
+
+## Code review
+
+The review rules are in [`docs/review-rules.md`](docs/review-rules.md). They require an independent reviewer, a second agent that confirms or rejects each finding, and a fix commit for every confirmed finding. Full independent reviews were not run on every recent branch. The recent fixes were checked with `npm run verify` (459 tests) and against the live services, as described above.
+
 ## Project docs
 
 - `docs/PLAN.md`: tasks, acceptance criteria and edge cases
 - `docs/ARCHITECTURE.md`: structure, layering and data model
 - `docs/decisions.md`: trade-offs and decisions
+- `docs/review-rules.md`: how every branch is reviewed before merge
