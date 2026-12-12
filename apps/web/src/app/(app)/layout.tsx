@@ -29,14 +29,14 @@ export default async function SignedInLayout({ children }: { children: ReactNode
               className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-amber-700 hover:bg-amber-50"
             >
               <DocumentIcon />
-              <span className="tab-label">Documents</span>
+              Documents
             </Link>
             <Link
               href="/chat"
               className="inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sky-700 hover:bg-sky-50"
             >
               <ChatIcon />
-              <span className="tab-label">Chat</span>
+              Chat
             </Link>
           </nav>
         </div>
