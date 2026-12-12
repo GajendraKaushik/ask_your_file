@@ -56,8 +56,8 @@ function ChangeList({ label, sections }: { label: string; sections: string[] }) 
     <div>
       <h4 className="font-medium text-slate-700">{label}</h4>
       <ul className="list-disc pl-5 text-slate-800">
-        {sections.map((section) => (
-          <li key={section} className="break-words">
+        {sections.map((section, position) => (
+          <li key={`${position}-${section}`} className="break-words">
             {section || "Untitled section"}
           </li>
         ))}
