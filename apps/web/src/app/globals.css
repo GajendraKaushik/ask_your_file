@@ -28,6 +28,26 @@ body {
   transform: translateY(-1px) scale(1.03);
 }
 
+.app-name-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Hover reveals the icons only where a pointer exists; the name stays readable without them. */
+.app-name-icons {
+  display: inline-flex;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+@media (hover: hover) {
+  .app-name-group:hover .app-name-icons {
+    opacity: 1;
+  }
+}
+
 @keyframes sparkle-rise {
   0% {
     opacity: 0;
@@ -58,8 +78,10 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .app-name,
-  .question-chip:hover::after {
+  .app-name-icons {
     transition: none;
+  }
+  .app-name:hover {
     transform: none;
   }
   .question-chip:hover::after {
