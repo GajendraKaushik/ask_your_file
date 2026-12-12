@@ -38,7 +38,7 @@ export function EmptyChatState({
                 <Button
                   variant="secondary"
                   onClick={() => onSuggest(question)}
-                  className="max-w-full text-left"
+                  className="question-chip max-w-full text-left"
                 >
                   {question}
                 </Button>
