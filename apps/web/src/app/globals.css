@@ -34,7 +34,7 @@ body {
 .app-name-icons {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -46,6 +46,15 @@ body {
   }
   .app-name-group:hover .app-name-icons {
     opacity: 1;
+  }
+  /* The tab text is visually hidden while the name is hovered but stays available to screen readers. */
+  .brand-nav:has(.app-name-group:hover) .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
