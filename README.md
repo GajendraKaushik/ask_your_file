@@ -59,6 +59,8 @@ Leave the rest as they are. The `.env` file is git-ignored, so keep your keys ou
 
 The app skips any provider with an empty key. Without `GEMINI_API_KEY`, questions return "LLM not configured" and uploads still work.
 
+The app tries Gemini first. If Gemini is unavailable, it falls back to the OpenAI-compatible provider in `.env` (NVIDIA by default, using `thinkingmachines/inkling-2-mini`). Set `OPENAI_COMPATIBLE_API_KEY` to enable it. Question text and the document passages used for an answer are sent to whichever provider answers. Use only dummy or public documents with these free providers.
+
 ### 4. Start the app
 
 ```bash
