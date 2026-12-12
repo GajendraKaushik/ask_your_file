@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
 import { QuotaStatus } from "../../features/usage/QuotaStatus";
-import { ChatIcon, DocumentIcon } from "../../components/ui/AppIcons";
+import { AnswerIcon, ChatIcon, DocumentIcon, QuestionIcon } from "../../components/ui/AppIcons";
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
@@ -15,7 +15,14 @@ export default async function SignedInLayout({ children }: { children: ReactNode
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-2">
         <div className="flex items-center gap-4">
-          <span className="app-name font-semibold text-emerald-700">Ask Your Files</span>
+          <span className="app-name-group">
+            <span className="app-name font-semibold text-emerald-700">Ask Your Files</span>
+            <span className="app-name-icons" aria-hidden="true">
+              <QuestionIcon className="text-sky-700" />
+              <DocumentIcon className="text-amber-700" />
+              <AnswerIcon className="text-emerald-700" />
+            </span>
+          </span>
           <nav aria-label="Main" className="flex gap-2 text-sm font-medium">
             <Link
               href="/chat"

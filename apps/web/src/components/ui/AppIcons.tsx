@@ -61,6 +61,25 @@ export function RefreshIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** A speech bubble with a question mark, for questions in the header name hover. */
+export function QuestionIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16h.01" />
+    </OutlineIcon>
+  );
+}
+
+/** A light bulb, for answers in the header name hover. */
+export function AnswerIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <OutlineIcon {...props}>
+      <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" />
+    </OutlineIcon>
+  );
+}
+
 /** A page with a folded corner, for the documents section of the header. */
 export function DocumentIcon(props: SVGProps<SVGSVGElement>) {
   return (
