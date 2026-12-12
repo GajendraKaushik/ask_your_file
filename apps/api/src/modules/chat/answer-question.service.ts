@@ -107,7 +107,7 @@ async function* answerDocumentQuestion(
   yield { type: "stage", stage: "reading" };
   const citable = await toCitablePassages(deps, evidence.passages);
   const canary = (deps.createCanary ?? createCanaryToken)();
-  const prompt = buildGroundedPrompt(question, citable, canary);
+  const prompt = buildGroundedPrompt(input.question, citable, canary);
   const reply = await deps.chain.generateStructured({ ...prompt, signal }, (text) =>
     readReply(text, canary),
   );
