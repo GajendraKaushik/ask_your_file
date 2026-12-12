@@ -4,6 +4,9 @@ import type { ReactNode } from "react";
 import { SignOutButton } from "../../features/auth/SignOutButton";
 import { QuotaStatus } from "../../features/usage/QuotaStatus";
 import { ChatIcon, DocumentIcon, QuestionIcon } from "../../components/ui/AppIcons";
+
+/** The three icons that replace the name on hover are larger than the tab icons, so they read at a glance. */
+const HOVER_ICON_PX = 24;
 import { createServerSupabaseClient } from "../../lib/supabase/create-server-supabase-client";
 
 export default async function SignedInLayout({ children }: { children: ReactNode }) {
@@ -18,9 +21,13 @@ export default async function SignedInLayout({ children }: { children: ReactNode
           <span className="app-name-group">
             <span className="app-name font-semibold text-emerald-700">Ask Your Files</span>
             <span className="app-name-icons" aria-hidden="true">
-              <QuestionIcon className="text-sky-700" />
-              <DocumentIcon className="text-amber-700" />
-              <ChatIcon className="text-sky-700" />
+              <QuestionIcon className="text-sky-700" width={HOVER_ICON_PX} height={HOVER_ICON_PX} />
+              <DocumentIcon
+                className="text-amber-700"
+                width={HOVER_ICON_PX}
+                height={HOVER_ICON_PX}
+              />
+              <ChatIcon className="text-sky-700" width={HOVER_ICON_PX} height={HOVER_ICON_PX} />
             </span>
           </span>
           <nav aria-label="Main" className="flex gap-3 text-sm font-medium">
