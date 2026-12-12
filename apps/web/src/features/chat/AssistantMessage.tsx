@@ -49,8 +49,8 @@ export function AssistantMessage({
           />
           {answer.claims.length > 0 && (
             <ul aria-label="Sources" className="flex flex-wrap gap-2">
-              {answer.claims.map((claim) => (
-                <li key={claim.chunkId} className="max-w-full">
+              {answer.claims.map((claim, position) => (
+                <li key={`${position}-${claim.chunkId}`} className="max-w-full">
                   <CitationChip
                     source={claim}
                     isDeleted={knownDocumentIds !== null && !knownDocumentIds.has(claim.documentId)}
