@@ -7,10 +7,14 @@ describe("embedPassages", () => {
   it("embeds passages in batches of the configured size", async () => {
     const embedder = vi.fn(async (batch: string[]) => batch.map(() => [1, 0]));
     const afterEachBatch = vi.fn(async () => undefined);
-    await embedPassages(texts(70), embedder, afterEachBatch);
-    expect(embedder.mock.calls.map(([batch]) => batch.length)).toEqual([32, 32, 6]);
+    const passageCount = EMBEDDING_BATCH_SIZE * 2 + 1;
+    await embedPassages(texts(passageCount), embedder, afterEachBatch);
+    expect(embedder.mock.calls.map(([batch]) => batch.length)).toEqual([
+      EMBEDDING_BATCH_SIZE,
+      EMBEDDING_BATCH_SIZE,
+      1,
+    ]);
     expect(afterEachBatch).toHaveBeenCalledTimes(3);
-    expect(EMBEDDING_BATCH_SIZE).toBe(32);
   });
 
   it("returns unit-length vectors in the order the passages were given", async () => {
