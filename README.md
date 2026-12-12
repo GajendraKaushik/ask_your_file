@@ -124,7 +124,7 @@ This runs the retrieval and answer checks and writes `eval/report.md`. It calls 
 
 ## Demo video
 
-Link: _to be added after recording_
+Link: https://drive.google.com/file/d/16OLMOAB6Ese2_PtxL8jVEmuH4NBCfcyC/view?usp=sharing
 
 Suggested flow, about three minutes:
 
