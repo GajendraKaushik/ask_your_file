@@ -36,6 +36,7 @@ body {
   align-items: center;
   gap: 12px;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.2s ease;
 }
 
@@ -46,6 +47,7 @@ body {
   }
   .app-name-group:hover .app-name-icons {
     opacity: 1;
+    pointer-events: auto;
   }
   /* While the name is hovered, the tabs fade out and ignore the pointer; they keep their space, so nothing shifts. */
   .brand-nav:has(.app-name-group:hover) nav {

@@ -22,12 +22,16 @@ export default async function SignedInLayout({ children }: { children: ReactNode
             <span className="app-name font-semibold text-emerald-700">Ask Your Files</span>
             <span className="app-name-icons" aria-hidden="true">
               <QuestionIcon className="text-sky-700" width={HOVER_ICON_PX} height={HOVER_ICON_PX} />
-              <DocumentIcon
-                className="text-amber-700"
-                width={HOVER_ICON_PX}
-                height={HOVER_ICON_PX}
-              />
-              <ChatIcon className="text-sky-700" width={HOVER_ICON_PX} height={HOVER_ICON_PX} />
+              <Link href="/documents" tabIndex={-1} className="inline-flex">
+                <DocumentIcon
+                  className="text-amber-700"
+                  width={HOVER_ICON_PX}
+                  height={HOVER_ICON_PX}
+                />
+              </Link>
+              <Link href="/chat" tabIndex={-1} className="inline-flex">
+                <ChatIcon className="text-sky-700" width={HOVER_ICON_PX} height={HOVER_ICON_PX} />
+              </Link>
             </span>
           </span>
           <nav aria-label="Main" className="flex gap-3 text-sm font-medium">
